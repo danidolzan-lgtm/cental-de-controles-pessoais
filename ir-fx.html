@@ -115,7 +115,7 @@ summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:1r
   <div class="panel" id="stBox"></div>
   <div class="panel" style="display:grid;gap:10px">
     <h2>Mês a mês</h2>
-    <div class="tw"><table class="tbl ir-m"><thead><tr><th>Mês</th><th>Resultado (R$)</th><th>Acumulado R$</th><th></th></tr></thead><tbody id="tMes"></tbody></table></div>
+    <div class="tw"><table class="tbl ir-m"><thead><tr><th>Mês</th><th>Resultado (R$)</th><th>Acumulado R$</th></tr></thead><tbody id="tMes"></tbody></table></div>
     <div class="hint" id="semPtax"></div>
   </div>
   <div class="panel" style="display:grid;gap:10px">
@@ -186,8 +186,8 @@ function render(){if(!YEARS.includes(2025)&&Object.keys(dias).some(k=>String(k).
   const sc=n=>n>0?"pos":n<0?"neg":"";
   $("tMes").innerHTML=ms.map(k=>{const x=c.meses[k];const nm=new Date(k+"-15T12:00:00").toLocaleDateString("pt-BR",{month:"long"});
     const v=x?r2(x.r):null;if(x)ac+=x.r;
-    const info=!x?"":x.man?"digitado"+(x.n?" · Lucro Forex: "+n2(r2(x.auto||0)):""):x.n+(x.n===1?" dia":" dias")+" · "+us(r2(x.u))+(x.sem?" <span class='neg'>*</span>":"");
-    return "<tr><td style='text-transform:capitalize'>"+nm+"</td><td><input type='number' step='0.01' inputmode='decimal' data-m='"+k+"' class='"+(x?sc(v):"")+"' value='"+(x?v:"")+"' placeholder='0,00' aria-label='Resultado de "+nm+"'>"+(info?"<div class='of'>"+info+"</div>":"")+"</td><td class='"+(x?(ac>=0?"pos":"neg"):"")+"'>"+(x||ac?n2(r2(ac)):"–")+"</td><td>"+(x&&x.man?"<button type='button' class='btn' data-volta='"+k+"'>Voltar</button>":"")+"</td></tr>"}).join("");
+    const info=!x?"sem dias no Lucro Forex":x.man?"digitado à mão"+(x.n?" · Lucro Forex: "+n2(r2(x.auto||0))+" (apague para voltar)":""):x.n+(x.n===1?" dia":" dias")+" · "+us(r2(x.u))+(x.sem?" <span class='neg'>*</span>":"");
+    return "<tr><td style='text-transform:capitalize'>"+nm+"</td><td><input type='number' step='0.01' inputmode='decimal' data-m='"+k+"' class='"+(x?sc(v):"")+"' value='"+(x?v:"")+"' placeholder='0,00' aria-label='Resultado de "+nm+"'><div class='of'>"+info+"</div></td><td class='"+(x?(ac>=0?"pos":"neg"):"")+"'>"+(x||ac?n2(r2(ac)):"–")+"</td></tr>"}).join("");
   $("semPtax").textContent=c.sem?"* "+c.sem+" dia(s) sem a cotação do dólar ficaram fora do valor em reais. Complete no Lucro Forex.":"";
   if(document.activeElement!==$("pAnt"))$("pAnt").value=cfg.prejAnt||"";
 }

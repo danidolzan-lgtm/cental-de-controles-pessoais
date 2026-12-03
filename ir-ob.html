@@ -128,16 +128,16 @@ function render(){if(!YEARS.includes(2025)&&[...Object.keys(res),...Object.keys(
   const rows=months(year).map(k=>{
     const v=val(k); const n=+v||0; acc+=n;
     const nome=new Date(k+"-15T12:00:00").toLocaleDateString("pt-BR",{month:"long"});
-    return "<tr data-row='"+k+"'><td>"+nome+"</td><td><label class='sr' for='m"+k+"' style='position:absolute;left:-9999px'>"+nome+"</label><input id='m"+k+"' class='"+sc(n)+"' data-k='"+k+"' type='number' step='0.01' inputmode='decimal' value='"+(v??"")+"' placeholder='0,00'>"+(luc[k]?"<div class='of'>"+(man[k]&&res[k]!=null?"digitado · Lucro OB: "+brl(luc[k].v):luc[k].n+(luc[k].n===1?" operação":" operações")+" no Lucro OB")+"</div>":"")+"</td><td data-acc class='"+(acc>0?"pos":acc<0?"neg":"")+"'>"+brl(acc)+"</td><td><button type='button' class='btn ghost sm' data-clear='"+k+"'"+(res[k]==null||(luc[k]&&!man[k])?" disabled":"")+">"+(luc[k]?"Voltar":"Zerar")+"</button></td></tr>";
+    return "<tr data-row='"+k+"'><td>"+nome+"</td><td><label class='sr' for='m"+k+"' style='position:absolute;left:-9999px'>"+nome+"</label><input id='m"+k+"' class='"+sc(n)+"' data-k='"+k+"' type='number' step='0.01' inputmode='decimal' value='"+(v??"")+"' placeholder='0,00'><div class='of'>"+(res[k]!=null&&(man[k]||!luc[k])?"digitado à mão"+(luc[k]?" · Lucro OB: "+brl(luc[k].v)+" (apague para voltar)":""):luc[k]?luc[k].n+(luc[k].n===1?" operação":" operações")+" no Lucro OB":"sem operações no Lucro OB")+"</div></td><td data-acc class='"+(acc>0?"pos":acc<0?"neg":"")+"'>"+brl(acc)+"</td></tr>";
   }).join("");
-  $("tbl").innerHTML="<thead><tr><th>Mês</th><th>Resultado (R$)</th><th>Acumulado</th><th></th></tr></thead><tbody>"+rows+"</tbody>";
+  $("tbl").innerHTML="<thead><tr><th>Mês</th><th>Resultado (R$)</th><th>Acumulado</th></tr></thead><tbody>"+rows+"</tbody>";
 }
 function renderKpis(){
   const c=calc(year);
   $("kAno").textContent=brl(c.sum);$("kAno").className="big "+(c.sum>0?"pos":c.sum<0?"neg":"");
   $("kPrej").textContent=brl(c.prej);$("kBase").textContent=brl(c.base);$("kIR").textContent=brl(c.ir);
   let acc=0;
-  document.querySelectorAll("#tbl tr[data-row]").forEach(tr=>{const k=tr.dataset.row;acc+=+val(k)||0;const td=tr.querySelector("[data-acc]");td.textContent=brl(acc);td.className=acc>0?"pos":acc<0?"neg":"";const b=tr.querySelector("[data-clear]");if(b)b.disabled=res[k]==null||(luc[k]&&!man[k])});
+  document.querySelectorAll("#tbl tr[data-row]").forEach(tr=>{const k=tr.dataset.row;acc+=+val(k)||0;const td=tr.querySelector("[data-acc]");td.textContent=brl(acc);td.className=acc>0?"pos":acc<0?"neg":"";});
 }
 async function persist(k,v,soft){
   if(v==null||isNaN(v)){delete res[k];delete man[k]}else{res[k]=Math.round(v*100)/100;man[k]=true}
