@@ -118,7 +118,7 @@ const PER=[{y:"2026",a:"2026-10-29",b:"2026-12-17",t:"29/10 a 17/12/2026"},{y:"j
 const _hj=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
 let PI=PER.findIndex(p=>_hj<=p.b);if(PI<0)PI=PER.length-1;
 /* 19/11/2026: lembra o período escolhido mesmo depois de fechar o site/app */
-const PKEY="mc.per."+((location.pathname.split("/").pop()||"index").replace(".html",""));try{const s=localStorage.getItem(PKEY);if(s!=null&&PER[+s])PI=+s}catch(e){}
+const PKEY="mc.per."+((location.pathname.split("/").pop()||"index").replace(".html",""));/* 03/12/2026: sempre abre no período atual do calendário (a escolha clicada vale só enquanto a página está aberta) */
 let START=PER[PI].a, END=PER[PI].b;
 const inPer=ds=>ds>=START&&ds<=END;
 const usDst=ds=>ds<"2026-11-02"||(ds>="2027-03-14"&&ds<"2027-11-07"); // horário de verão dos EUA

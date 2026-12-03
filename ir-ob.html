@@ -97,7 +97,7 @@ function irFora(ds,txt){
 /* 23/11/2026: anos aparecem só quando chegam (2026 até o ano atual), escolhidos numa lista */
 const YEARS=(()=>{const a=[],f=Math.max(2026,new Date().getFullYear());for(let y=2026;y<=f;y++)a.push(y);return a})();
 const FIRST=IR_INI, LS="irOB3.v1";
-let res={}, man={}, luc={}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-ob");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
+let res={}, man={}, luc={}, db=null, year=YEARS[YEARS.length-1]; // 03/12/2026: sempre abre no ano atual
 const $=id=>document.getElementById(id);
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 /* 03/12/2026: o resultado de cada mês vem do Lucro OB (como no IR Forex) */

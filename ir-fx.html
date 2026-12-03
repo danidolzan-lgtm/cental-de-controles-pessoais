@@ -147,7 +147,7 @@ const r2=v=>Math.round(v*100)/100;
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const us=v=>(v<0?"-":"")+"US$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const n2=v=>(v<0?"−":v>0?"+":"")+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
-let dias={}, cfg={prejAnt:0,ov:{}}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-fx");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
+let dias={}, cfg={prejAnt:0,ov:{}}, db=null, year=YEARS[YEARS.length-1]; // 03/12/2026: sempre abre no ano atual
 const liqU=d=>r2((+d.op||0)-Math.abs(+d.cus||0));
 const liqR=d=>+d.ptax>0?r2(liqU(d)*(+d.ptax)):null;
 function lsLoad(){try{const r=JSON.parse(localStorage.getItem(LUC)||"null");if(r)dias=r}catch(e){}try{const c=JSON.parse(localStorage.getItem(CFG)||"null");if(c)cfg=Object.assign(cfg,c)}catch(e){}}

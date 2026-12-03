@@ -134,7 +134,7 @@ const FIELDS=["dt","dtOp","dtTx","dtIrrf","sw","swIrrf"];
 function opOf(r){return r.dtOp!=null?+r.dtOp:(r.dt!=null?+r.dt:null)}
 function txOf(r){return r.dtTx!=null?+r.dtTx:null}
 function dtOf(r){const o=opOf(r),t=txOf(r);if(o==null&&t==null)return 0;return r2((o||0)-(t||0))}
-let res={}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-b3");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
+let res={}, db=null, year=YEARS[YEARS.length-1]; // 03/12/2026: sempre abre no ano atual
 const $=id=>document.getElementById(id);
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=v=>Math.round(v*100)/100;
