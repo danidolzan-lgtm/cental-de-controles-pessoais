@@ -6,7 +6,10 @@
    Uso nas páginas: AGN.dia("2026-12-04") -> [{t:"10:30",n:"Payroll (emprego dos EUA)"}] ou null se a semana ainda não foi buscada. */
 (function () {
   var LSK = "mc.agendaOnline", FONTE = "https://nfs.faireconomy.media/ff_calendar_thisweek.json";
+  /* 03/12/2026: 1º o intermediário próprio (Google Apps Script "Agenda Notícias", guarda 30 min); os gratuitos ficam só de reserva */
+  var APPS = "https://script.google.com/macros/s/AKfycbwNfFqVpFO60rlvLw0YmJQSu1br9lty7gyyH--peUFzp8BBhDzs1O4UuJ66aei4ILJ9vQ/exec";
   var PROXIES = [
+    function () { return { url: APPS, tipo: "raw" }; },
     function (u) { return { url: "https://api.cors.lol/?url=" + encodeURIComponent(u), tipo: "raw" }; },
     function (u) { return { url: "https://api.allorigins.win/get?url=" + encodeURIComponent(u), tipo: "allorigins" }; },
     function (u) { return { url: u, tipo: "raw" }; }
