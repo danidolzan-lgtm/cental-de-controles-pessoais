@@ -77,7 +77,8 @@ td.tx{color:var(--warn)}
 .prev th,.prev td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-family:var(--f-num)}
 .prev th{font-family:var(--f-body);font-size:.68rem;text-transform:uppercase;color:var(--muted)}
 .hint.neg{color:var(--loss)}
-.note p{margin:0;max-width:66ch;color:var(--muted)}
+.note p{margin:0;max-width:none;color:var(--muted)}
+#tMes td:first-child{width:26%}.ir-m th:nth-child(2),.ir-m td:nth-child(2){text-align:left;width:auto}.ir-m input{max-width:170px;font-weight:600}.ir-m input.pos{color:var(--win)}.ir-m input.neg{color:var(--loss)}.ir-m .of{font-size:.7rem;color:var(--muted);font-family:var(--f-body);margin-top:2px;white-space:normal}
 .note b{color:var(--fg)}
 </style>
 <style>
@@ -96,8 +97,7 @@ input[type=date],input[type=text]{font:inherit;font-family:var(--f-num);color:va
 .row2{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
 .row2 .btn{white-space:nowrap}
 .ptaxmsg{font-size:.78rem}
-.ir-m th:nth-child(2),.ir-m td:nth-child(2){width:1%}
-@media (max-width:520px){.ir-m th:nth-child(2),.ir-m td:nth-child(2){display:none}.tbl th,.tbl td{padding:7px 4px}}
+@media (max-width:520px){.tbl th,.tbl td{padding:7px 4px}}
 summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:1rem;color:var(--fg)}
 </style>
 <div class="wrap">
@@ -115,7 +115,7 @@ summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:1r
   <div class="panel" id="stBox"></div>
   <div class="panel" style="display:grid;gap:10px">
     <h2>Mês a mês</h2>
-    <div class="tw"><table class="tbl ir-m"><thead><tr><th>Mês</th><th>Dias</th><th>Líquido US$</th><th>Líquido R$</th><th>Acumulado R$</th></tr></thead><tbody id="tMes"></tbody></table></div>
+    <div class="tw"><table class="tbl ir-m"><thead><tr><th>Mês</th><th>Resultado (R$)</th><th>Acumulado R$</th><th></th></tr></thead><tbody id="tMes"></tbody></table></div>
     <div class="hint" id="semPtax"></div>
   </div>
   <div class="panel" style="display:grid;gap:10px">
@@ -147,7 +147,7 @@ const r2=v=>Math.round(v*100)/100;
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const us=v=>(v<0?"-":"")+"US$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const n2=v=>(v<0?"−":v>0?"+":"")+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
-let dias={}, cfg={prejAnt:0}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-fx");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
+let dias={}, cfg={prejAnt:0,ov:{}}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-fx");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
 const liqU=d=>r2((+d.op||0)-Math.abs(+d.cus||0));
 const liqR=d=>+d.ptax>0?r2(liqU(d)*(+d.ptax)):null;
 function lsLoad(){try{const r=JSON.parse(localStorage.getItem(LUC)||"null");if(r)dias=r}catch(e){}try{const c=JSON.parse(localStorage.getItem(CFG)||"null");if(c)cfg=Object.assign(cfg,c)}catch(e){}}
@@ -159,6 +159,9 @@ function compute(){
     const ks=Object.keys(dias).filter(k=>k.startsWith(String(y))&&!irFora(k));
     let rr=0,ru=0,sem=0;const meses={};
     ks.forEach(k=>{const d=dias[k],u=liqU(d),r=liqR(d),m=k.slice(0,7);meses[m]=meses[m]||{n:0,u:0,r:0,sem:0};meses[m].n++;meses[m].u+=u;ru+=u;if(r==null){sem++;meses[m].sem++}else{meses[m].r+=r;rr+=r}});
+    /* 03/12/2026: mês digitado à mão vale no lugar do que veio do Lucro Forex */
+    const ov=cfg.ov||{};Object.keys(ov).filter(m=>m.startsWith(String(y))).forEach(m=>{meses[m]=meses[m]||{n:0,u:0,r:0,sem:0};meses[m].auto=meses[m].r;meses[m].man=true;meses[m].r=+ov[m]||0;meses[m].sem=0});
+    rr=0;sem=0;Object.values(meses).forEach(x=>{rr+=x.r;sem+=x.sem});
     rr=r2(rr);const ini=r2(prej);let base=0;
     if(rr>0){base=Math.max(0,rr-prej);prej=Math.max(0,prej-rr)}else prej+= -rr;
     out[y]={rr,ru:r2(ru),sem,meses,prejIni:ini,base:r2(base),ir:r2(base*0.15),prejFim:r2(prej)};
@@ -180,12 +183,18 @@ function render(){if(!YEARS.includes(2025)&&Object.keys(dias).some(k=>String(k).
     c.rr<0?"<span class='tag'>Ano no prejuízo</span><b>"+brl(-c.rr)+"</b><span>Sem imposto. Declare o prejuízo "+prazo+" para usar nos anos seguintes.</span>":
     "<span class='tag'>Sem imposto</span><b>"+brl(0)+"</b><span>"+(c.rr>0?"O lucro de "+brl(c.rr)+" foi todo abatido pelo prejuízo anterior.":"Resultado zerado.")+"</span>";
   let ac=0;const ms=[];for(let m=1;m<=12;m++){const k=year+"-"+String(m).padStart(2,"0");if(k>=IR_INI&&k<=IR_FIM)ms.push(k)}
+  const sc=n=>n>0?"pos":n<0?"neg":"";
   $("tMes").innerHTML=ms.map(k=>{const x=c.meses[k];const nm=new Date(k+"-15T12:00:00").toLocaleDateString("pt-BR",{month:"long"});
-    if(!x)return "<tr><td style='text-transform:capitalize'>"+nm+"</td><td>–</td><td>–</td><td>–</td><td>"+(ac?n2(r2(ac)):"–")+"</td></tr>";
-    ac+=x.r;return "<tr><td style='text-transform:capitalize'>"+nm+"</td><td>"+x.n+"</td><td class='"+(x.u>=0?"pos":"neg")+"'>"+n2(r2(x.u))+"</td><td class='"+(x.r>=0?"pos":"neg")+"'>"+n2(r2(x.r))+(x.sem?" <span class='neg'>*</span>":"")+"</td><td class='"+(ac>=0?"pos":"neg")+"'>"+n2(r2(ac))+"</td></tr>"}).join("");
+    const v=x?r2(x.r):null;if(x)ac+=x.r;
+    const info=!x?"":x.man?"digitado"+(x.n?" · Lucro Forex: "+n2(r2(x.auto||0)):""):x.n+(x.n===1?" dia":" dias")+" · "+us(r2(x.u))+(x.sem?" <span class='neg'>*</span>":"");
+    return "<tr><td style='text-transform:capitalize'>"+nm+"</td><td><input type='number' step='0.01' inputmode='decimal' data-m='"+k+"' class='"+(x?sc(v):"")+"' value='"+(x?v:"")+"' placeholder='0,00' aria-label='Resultado de "+nm+"'>"+(info?"<div class='of'>"+info+"</div>":"")+"</td><td class='"+(x?(ac>=0?"pos":"neg"):"")+"'>"+(x||ac?n2(r2(ac)):"–")+"</td><td>"+(x&&x.man?"<button type='button' class='btn' data-volta='"+k+"'>Voltar</button>":"")+"</td></tr>"}).join("");
   $("semPtax").textContent=c.sem?"* "+c.sem+" dia(s) sem a cotação do dólar ficaram fora do valor em reais. Complete no Lucro Forex.":"";
   if(document.activeElement!==$("pAnt"))$("pAnt").value=cfg.prejAnt||"";
 }
+async function saveCfg(){try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(x){}render();if(db){try{await db.doc("config/geral").set(cfg);window.ui&&ui.toast("✓ Salvo")}catch(x){}}}
+$("tMes").addEventListener("input",e=>{const el=e.target;if(!el.dataset.m)return;const v=parseFloat(el.value)||0;el.className=v>0?"pos":v<0?"neg":""});
+$("tMes").addEventListener("change",e=>{const el=e.target,k=el.dataset.m;if(!k)return;const v=parseFloat(el.value);cfg.ov=Object.assign({},cfg.ov);if(isNaN(v))delete cfg.ov[k];else cfg.ov[k]=r2(v);saveCfg()});
+$("tMes").addEventListener("click",e=>{const b=e.target.closest("[data-volta]");if(!b)return;cfg.ov=Object.assign({},cfg.ov);delete cfg.ov[b.dataset.volta];saveCfg()});
 $("pAnt").addEventListener("change",async e=>{cfg.prejAnt=Math.abs(parseFloat(e.target.value)||0);try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(x){}render();
   if(db){try{await db.doc("config/geral").set(cfg);window.ui&&ui.toast("✓ Salvo")}catch(x){}}});
 lsLoad();render();setStatus("Conectando…");

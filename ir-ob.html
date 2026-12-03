@@ -38,7 +38,9 @@ td:first-child{font-family:var(--f-body)}
 input{font:inherit;font-family:var(--f-num);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:130px;text-align:right}
 @media (max-width:420px){#tbl th,#tbl td{padding:6px 3px}#tbl{font-size:.78rem}#tbl input{width:84px;padding:6px 5px}#tbl [data-clear]{font-size:0;padding:5px 9px}#tbl [data-clear]::after{content:"✕";font-size:.8rem}#tbl th{letter-spacing:.02em}}
 .note{font-size:.82rem;color:var(--muted);display:grid;gap:6px}
-.note p{margin:0;max-width:65ch}
+.note p{margin:0;max-width:none}
+details.note summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:1rem;color:var(--fg)}details.note[open] summary{margin-bottom:6px}
+#tbl td:first-child,#tbl th:first-child{width:26%}#tbl th:nth-child(2),#tbl td:nth-child(2){text-align:left}#tbl input{width:100%;max-width:170px;font-weight:600}#tbl input.pos{color:var(--win)}#tbl input.neg{color:var(--loss)}#tbl .of{font-size:.7rem;color:var(--muted);font-family:var(--f-body);margin-top:2px}
 .wrap>*{min-width:0}
 img,svg{max-width:100%}
 .btn{appearance:none;font:inherit;font-weight:600;border-radius:7px;padding:9px 14px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--surface)}
@@ -76,12 +78,12 @@ img,svg{max-width:100%}
     <div class="panel"><div class="lbl">IR estimado (15%)</div><div class="big" id="kIR">R$ 0,00</div><div class="sub" id="kQuando"></div></div>
   </div>
   <div class="panel"><div class="tbl"><table id="tbl"></table></div></div>
-  <div class="panel note">
-    <h2>Como o cálculo funciona</h2>
+  <details class="panel note">
+    <summary>Como o cálculo funciona</summary>
     <p>Corretoras de binárias ficam fora do Brasil, então o ganho entra como aplicação financeira no exterior (Lei 14.754/2023): 15% sobre o resultado líquido do ano, pago na declaração anual, sem DARF mensal.</p>
     <p>Prejuízo de um mês abate lucro de outro no mesmo ano. Se o ano fechar negativo, o prejuízo passa para os anos seguintes, desde que declarado.</p>
     <p>Valores em dólar são convertidos para reais pela cotação de cada data. Confirme os números finais com um contador antes de declarar.</p>
-  </div>
+  </details>
 </div>
 <script>
 try{localStorage.removeItem("irOB2.v1")}catch(e){} // zerado em 29/10/2026
@@ -95,14 +97,15 @@ function irFora(ds,txt){
 /* 23/11/2026: anos aparecem só quando chegam (2026 até o ano atual), escolhidos numa lista */
 const YEARS=(()=>{const a=[],f=Math.max(2026,new Date().getFullYear());for(let y=2026;y<=f;y++)a.push(y);return a})();
 const FIRST=IR_INI, LS="irOB3.v1";
-let res={}, luc={}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-ob");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
+let res={}, man={}, luc={}, db=null, year=(()=>{try{const y=+localStorage.getItem("mc.irAno."+"ir-ob");if(YEARS.includes(y))return y}catch(e){}return YEARS[YEARS.length-1]})(); // 23/11/2026: abre no último ano escolhido
 const $=id=>document.getElementById(id);
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 /* 03/12/2026: o resultado de cada mês vem do Lucro OB (como no IR Forex) */
 const LUC="lucroOB2.v1";
 function fromOps(arr){const m={};arr.forEach(a=>{const t=String(a[3]||""),k=t.slice(0,7);if(k.length<7)return;const v=(+a[6]||0)-(+a[5]||0);m[k]=m[k]||{n:0,v:0};m[k].n++;m[k].v+=v});Object.values(m).forEach(x=>x.v=Math.round(x.v*100)/100);return m}
-function val(k){return luc[k]?luc[k].v:res[k]}
-function load(){try{const a=JSON.parse(localStorage.getItem(LUC)||"null");if(Array.isArray(a))luc=fromOps(a)}catch(e){}try{const r=JSON.parse(localStorage.getItem(LS)||"null");if(r)res=r}catch(e){}}
+function val(k){return res[k]!=null&&(man[k]||!luc[k])?res[k]:luc[k]?luc[k].v:res[k]}
+const sc=n=>n>0?"pos":n<0?"neg":"";
+function load(){try{const a=JSON.parse(localStorage.getItem(LUC)||"null");if(Array.isArray(a))luc=fromOps(a)}catch(e){}try{const r=JSON.parse(localStorage.getItem(LS)||"null");if(r)res=r}catch(e){}try{man=JSON.parse(localStorage.getItem(LS+".man")||"{}")||{}}catch(e){}}
 function months(y){const a=[];for(let m=1;m<=12;m++){const k=y+"-"+String(m).padStart(2,"0");if(k>=FIRST&&k<=IR_FIM)a.push(k)}return a}
 function yearSum(y){return months(y).reduce((s,k)=>s+(+val(k)||0),0)}
 function calc(y){
@@ -125,8 +128,7 @@ function render(){if(!YEARS.includes(2025)&&[...Object.keys(res),...Object.keys(
   const rows=months(year).map(k=>{
     const v=val(k); const n=+v||0; acc+=n;
     const nome=new Date(k+"-15T12:00:00").toLocaleDateString("pt-BR",{month:"long"});
-    if(luc[k])return "<tr data-row='"+k+"'><td>"+nome+"</td><td class='"+(n>0?"pos":n<0?"neg":"")+"'><b>"+brl(n)+"</b><div class='sub' style='font-size:.72rem'>"+luc[k].n+(luc[k].n===1?" operação":" operações")+" no Lucro OB</div></td><td data-acc class='"+(acc>0?"pos":acc<0?"neg":"")+"'>"+brl(acc)+"</td><td></td></tr>";
-    return "<tr data-row='"+k+"'><td>"+nome+"</td><td><label class='sr' for='m"+k+"' style='position:absolute;left:-9999px'>"+nome+"</label><input id='m"+k+"' data-k='"+k+"' type='number' step='0.01' inputmode='decimal' value='"+(v??"")+"' placeholder='0,00'></td><td data-acc class='"+(acc>0?"pos":acc<0?"neg":"")+"'>"+brl(acc)+"</td><td><button type='button' class='btn ghost sm' data-clear='"+k+"'"+(v==null?" disabled":"")+">Zerar</button></td></tr>";
+    return "<tr data-row='"+k+"'><td>"+nome+"</td><td><label class='sr' for='m"+k+"' style='position:absolute;left:-9999px'>"+nome+"</label><input id='m"+k+"' class='"+sc(n)+"' data-k='"+k+"' type='number' step='0.01' inputmode='decimal' value='"+(v??"")+"' placeholder='0,00'>"+(luc[k]?"<div class='of'>"+(man[k]&&res[k]!=null?"digitado · Lucro OB: "+brl(luc[k].v):luc[k].n+(luc[k].n===1?" operação":" operações")+" no Lucro OB")+"</div>":"")+"</td><td data-acc class='"+(acc>0?"pos":acc<0?"neg":"")+"'>"+brl(acc)+"</td><td><button type='button' class='btn ghost sm' data-clear='"+k+"'"+(res[k]==null||(luc[k]&&!man[k])?" disabled":"")+">"+(luc[k]?"Voltar":"Zerar")+"</button></td></tr>";
   }).join("");
   $("tbl").innerHTML="<thead><tr><th>Mês</th><th>Resultado (R$)</th><th>Acumulado</th><th></th></tr></thead><tbody>"+rows+"</tbody>";
 }
@@ -135,17 +137,18 @@ function renderKpis(){
   $("kAno").textContent=brl(c.sum);$("kAno").className="big "+(c.sum>0?"pos":c.sum<0?"neg":"");
   $("kPrej").textContent=brl(c.prej);$("kBase").textContent=brl(c.base);$("kIR").textContent=brl(c.ir);
   let acc=0;
-  document.querySelectorAll("#tbl tr[data-row]").forEach(tr=>{const k=tr.dataset.row;acc+=+val(k)||0;const td=tr.querySelector("[data-acc]");td.textContent=brl(acc);td.className=acc>0?"pos":acc<0?"neg":"";const b=tr.querySelector("[data-clear]");if(b)b.disabled=res[k]==null});
+  document.querySelectorAll("#tbl tr[data-row]").forEach(tr=>{const k=tr.dataset.row;acc+=+val(k)||0;const td=tr.querySelector("[data-acc]");td.textContent=brl(acc);td.className=acc>0?"pos":acc<0?"neg":"";const b=tr.querySelector("[data-clear]");if(b)b.disabled=res[k]==null||(luc[k]&&!man[k])});
 }
 async function persist(k,v,soft){
-  if(v==null||isNaN(v))delete res[k];else res[k]=Math.round(v*100)/100;
+  if(v==null||isNaN(v)){delete res[k];delete man[k]}else{res[k]=Math.round(v*100)/100;man[k]=true}
   if(soft)renderKpis();else render();
-  if(db){try{res[k]==null?await db.doc("meses/"+k).delete():await db.doc("meses/"+k).set({resultado:res[k]});$("status").textContent="Salvo"}catch(err){$("status").textContent="Não salvou. Tente de novo."}}
-  else{try{localStorage.setItem(LS,JSON.stringify(res))}catch(err){}$("status").textContent="Salvo neste aparelho"}
+  if(db){try{res[k]==null?await db.doc("meses/"+k).delete():await db.doc("meses/"+k).set({resultado:res[k],manual:true});$("status").textContent="Salvo"}catch(err){$("status").textContent="Não salvou. Tente de novo."}}
+  else{try{localStorage.setItem(LS,JSON.stringify(res));localStorage.setItem(LS+".man",JSON.stringify(man))}catch(err){}$("status").textContent="Salvo neste aparelho"}
 }
+$("tbl").addEventListener("input",e=>{const k=e.target.dataset.k;if(k)e.target.className=sc(parseFloat(e.target.value)||0)});
 $("tbl").addEventListener("change",e=>{
   const k=e.target.dataset.k;if(!k)return;
-  persist(k,parseFloat(e.target.value),true);window.ui&&ui.toast("✓ Salvo");
+  persist(k,parseFloat(e.target.value),false);window.ui&&ui.toast("✓ Salvo");
 });
 window.IR_FIRST=FIRST;
 window.irYear=y=>{if(YEARS.includes(y)){year=y;render()}};
@@ -153,7 +156,7 @@ window.irPut=(k,v,y)=>{if(YEARS.includes(y))year=y;persist(k,v);$("status").text
 $("tbl").addEventListener("click",e=>{
   const b=e.target.closest("[data-clear]");if(!b)return;
   const k=b.dataset.clear;
-  if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Confirmar";b.style.borderColor="var(--loss)";b.style.color="var(--loss)";setTimeout(()=>{if(b.isConnected){b.dataset.armed="";b.textContent="Zerar";b.style.borderColor="";b.style.color=""}},4000);return}
+  if(b.dataset.armed!=="1"){const t0=b.textContent;b.dataset.armed="1";b.textContent="Confirmar";b.style.borderColor="var(--loss)";b.style.color="var(--loss)";setTimeout(()=>{if(b.isConnected){b.dataset.armed="";b.textContent=t0;b.style.borderColor="";b.style.color=""}},4000);return}
   persist(k,NaN);window.ui&&ui.toast("Mês zerado");
 });
 load();render();$("status").textContent="Conectando…";
@@ -162,7 +165,7 @@ load();render();$("status").textContent="Conectando…";
   if(!db){$("status").textContent="Salvando neste aparelho";return}
   if(db.app)db.app("lucro-ob").collection("meses").onSnapshot(q=>{const arr=[];q.docs.forEach(d=>{try{JSON.parse(d.data().ops||"[]").forEach(a=>arr.push(a))}catch(e){}});const seen=new Set(),uni=arr.filter(a=>!seen.has(a[0])&&seen.add(a[0]));luc=fromOps(uni);try{localStorage.setItem(LUC,JSON.stringify(uni))}catch(e){}if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.k)render();$("status").textContent="Sincronizado"},()=>{});
   db.collection("meses").onSnapshot(q=>{
-    const r={};q.docs.forEach(d=>{const v=d.data().resultado;if(typeof v==="number")r[d.id]=v});res=r;
+    const r={},mm={};q.docs.forEach(d=>{const x=d.data(),v=x.resultado;if(typeof v==="number"){r[d.id]=v;if(x.manual)mm[d.id]=true}});res=r;man=mm;
     if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.k) render();
     $("status").textContent="Sincronizado";
   },()=>{$("status").textContent="Sem conexão com o salvamento"});
