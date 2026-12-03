@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2563EB"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="sync.js" data-app="checklist-ob3"></script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{overflow-x:hidden}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.voltar{display:inline-block;margin:12px 16px 0;font:600 14px system-ui,sans-serif;color:inherit;opacity:.7;text-decoration:none}</style></head><body><a class="voltar" href="index.html">← Central de Controles Pessoais</a><title>Check-list OB</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2563EB"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="sync.js" data-app="checklist-ob3"></script><script src="agenda.js"></script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{overflow-x:hidden}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.voltar{display:inline-block;margin:12px 16px 0;font:600 14px system-ui,sans-serif;color:inherit;opacity:.7;text-decoration:none}</style></head><body><a class="voltar" href="index.html">← Central de Controles Pessoais</a><title>Check-list OB</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: check-list único do dia (feito de manhã), janelas das sessões, 4 perguntas, veredito, calendário seg–sex 29/10–17/12/2026, 11/01–31/03/2027 e 01/04–30/06/2027. 28/10/2026: + sessão 5 em OTC, só seg–qui. 24/11/2026: + sessão 6 em OTC 20:30 e todas com 40 min. */
@@ -195,8 +195,10 @@ const mi=t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
 function agenda(ds){
   if(isWE(ds))return [];
   const g=new Date(ds+"T12:00:00").getDay(), dst=usDst(ds); // EUA: sem horário de verão de 02/11/2026 a 13/03/2027 e a partir de 07/11/2027
-  let L=(AG[ds]||[]).map(e=>({...e}));
-  if(g===4&&!USH[ds])L.push({t:dst?"09:30":"10:30",n:"Pedidos de seguro-desemprego dos EUA"}); // toda quinta (no feriado, sai na quarta)
+  const on=window.AGN?AGN.dia(ds):null; // 03/12/2026: semana buscada no botão "Atualizar notícias" substitui a lista fixa (feriados e FOMC/BCE/BoE da lista fixa continuam)
+  let L=(AG[ds]||[]).filter(e=>!on||e.x).map(e=>({...e}));
+  if(on)on.forEach(e=>{if(!L.some(x=>x.x&&x.t===e.t))L.push({t:e.t,n:e.n})});
+  if(g===4&&!USH[ds]&&!on)L.push({t:dst?"09:30":"10:30",n:"Pedidos de seguro-desemprego dos EUA"}); // toda quinta (no feriado, sai na quarta)
   if(!USH[ds])L.push({t:dst?"10:30":"11:30",n:"Abertura de Nova York"});
   const seen={};L=L.filter(e=>{const k=e.t+e.n;if(seen[k])return false;seen[k]=1;return true});
   L.forEach(e=>{const t=mi(e.t);e.de=e.t==="00:00"?"00:00":hm(Math.max(0,t-5));e.ate=e.ate||hm(t+15);
@@ -260,10 +262,12 @@ function drawJan(){
   if(AGs.length){h+="<div class='fora'><span class='fh'>🚫 Ficar de fora hoje (5 min antes até 15 min depois):</span>"+AGs.map(e=>{const now=hoje&&m>=mi(e.de)&&m<mi(e.ate);
     const tag=e.ses.length?(e.ses.every(s=>pl[s])?"sessão já pulada":"⛔ dentro da "+e.ses.map(nm).join(" e ")):"fora das sessões";
     return "<div class='fr"+(e.ses.length?" in":"")+(now?" now":"")+"'><b>"+(e.de==="00:00"?"dia todo":e.de+"–"+e.ate)+"</b><span>"+e.n+(now?" · agora":"")+"</span><small>"+tag+"</small></div>"}).join("")+"</div>"}
-  h+="<details class='hint' style='flex-basis:100%;color:var(--muted);font-size:.78rem'><summary style='cursor:pointer;font-weight:600'>Entenda a lista de notícias</summary>A lista já traz as notícias marcadas de alto impacto (EUA, Zona do Euro e Inglaterra) até 17/12/2026. Em 2027, por enquanto, só os feriados dos EUA, o seguro-desemprego de quinta e a abertura de NY: as notícias de cada dia entram quando sair o calendário. Fala surpresa do Fed, BCE ou BoE não aparece: dê uma olhada rápida no Investing de manhã. Todas as sessões têm 40 min, tempo suficiente para as 2 entradas. Sexta: sem a sessão 4, a 5 e a 6. As sessões 5 e 6 são OTC (seg–qui): não depende de notícia, mas mantém todos os filtros do gráfico.</details>";
+  if(window.AGN)h+=AGN.barra();
+  h+="<details class='hint' style='flex-basis:100%;color:var(--muted);font-size:.78rem'><summary style='cursor:pointer;font-weight:600'>Entenda a lista de notícias</summary>O botão Atualizar notícias busca no calendário econômico (Forex Factory) as notícias de alto impacto da semana (EUA, Zona do Euro e Inglaterra), já no horário de Brasília, e vale para os 3 checklists, no PC e no celular. Ele também atualiza sozinho ao abrir, se a última busca tiver mais de 6 horas. Semana que ainda não foi buscada usa a lista fixa (até 17/12/2026; em 2027 só feriados, seguro-desemprego de quinta e abertura de NY). Fala surpresa do Fed, BCE ou BoE não aparece: dê uma olhada rápida no Investing de manhã. Todas as sessões têm 40 min, tempo suficiente para as 2 entradas. Sexta: sem a sessão 4, a 5 e a 6. As sessões 5 e 6 são OTC (seg–qui): não depende de notícia, mas mantém todos os filtros do gráfico.</details>";
   $("jan").innerHTML=h;
 }
 setInterval(()=>{if($("jan"))drawJan()},60000);
+window.AGN&&AGN.aoMudar(()=>{try{render()}catch(e){}});
 function drawCal(){
   const cal=$("cal");cal.innerHTML="";const t=today();
   let cur=new Date(+START.slice(0,4),+START.slice(5,7)-1,1,12);const end=new Date(END+"T12:00:00");

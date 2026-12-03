@@ -1,4 +1,15 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2563EB"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="sync.js" data-app="checklist-b3n"></script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{overflow-x:hidden}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.voltar{display:inline-block;margin:12px 16px 0;font:600 14px system-ui,sans-serif;color:inherit;opacity:.7;text-decoration:none}</style></head><body><a class="voltar" href="index.html">← Central de Controles Pessoais</a><title>Check-list B3</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2563EB"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="sync.js" data-app="checklist-b3n"></script><script src="agenda.js"></script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{overflow-x:hidden}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.voltar{display:inline-block;margin:12px 16px 0;font:600 14px system-ui,sans-serif;color:inherit;opacity:.7;text-decoration:none}
+/* 03/12/2026: lista de notícias do dia (igual ao checklist OB) */
+.fora{flex-basis:100%;display:grid;gap:4px;margin-top:4px}
+.fora .fh{font-weight:600}
+.fora .fr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:.82rem}
+.fora .fr b{font-family:var(--f-num)}
+.fora .fr small{color:var(--muted);white-space:nowrap}
+.fora .fr.in{border-color:var(--loss);background:color-mix(in srgb,var(--loss) 10%,var(--surface))}
+.fora .fr.in small{color:var(--loss);font-weight:600}
+.fora .fr.now{outline:2px solid var(--loss)}
+@media (max-width:560px){.fora .fr{grid-template-columns:auto 1fr}.fora .fr small{grid-column:1/-1;white-space:normal}}
+</style></head><body><a class="voltar" href="index.html">← Central de Controles Pessoais</a><title>Check-list B3</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: check-list único do dia (feito de manhã), janelas das sessões, 4 perguntas, veredito, calendário seg–sex 29/10–17/12/2026, 11/01–31/03/2027 e 01/04–30/06/2027. */
@@ -140,7 +151,10 @@ const EVT={
   "2027-11-15":[{n:"Proclamação da República, B3 fechada",de:"00:00",ate:"23:59",pula:{manha:"B3 fechada",tarde:"B3 fechada"}}],
   "2027-11-25":[{n:"feriado nos EUA",de:"00:00",ate:"23:59",pula:{tarde:"EUA fechado, volume fraco"}}]
 };
-function pausas(ds){const p=[{n:!usDst(ds)?"dados dos EUA":"abertura de Nova York",de:"10:25",ate:"10:45"}];if(usDst(ds))p.push({n:"dados dos EUA das 11:00, só se houver notícia forte",de:"10:55",ate:"11:15"});return p.concat((EVT[ds]||[]).filter(e=>e.de!=="00:00"))}
+/* 03/12/2026: notícias de alto impacto buscadas no botão "Atualizar notícias" (5 min antes até 15 min depois) */
+const _mi=t=>{const [h,m]=t.split(":").map(Number);return h*60+m}, _hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function noticias(ds){const L=(window.AGN&&!isWE(ds)&&AGN.dia(ds))||[];return L.map(e=>{const t=_mi(e.t),de=_hm(Math.max(0,t-5)),ate=_hm(Math.min(1439,t+15));return {t:e.t,n:e.n,de,ate,ses:SESS.filter(s=>_mi(de)<_mi(JAN[s.id][1])&&_mi(ate)>_mi(JAN[s.id][0])).map(s=>s.id)}})}
+function pausas(ds){const p=[{n:!usDst(ds)?"dados dos EUA":"abertura de Nova York",de:"10:25",ate:"10:45"}];if(usDst(ds))p.push({n:"dados dos EUA das 11:00, só se houver notícia forte",de:"10:55",ate:"11:15"});const pl=pulos(ds);noticias(ds).forEach(e=>{if(e.ses.some(s=>!pl[s])&&!p.some(x=>_mi(x.de)<=_mi(e.de)&&_mi(x.ate)>=_mi(e.ate)))p.push({n:e.n,de:e.de,ate:e.ate})});return p.concat((EVT[ds]||[]).filter(e=>e.de!=="00:00"))}
 function pulos(ds){const o={};(EVT[ds]||[]).forEach(e=>Object.assign(o,e.pula||{}));return o}
 const pausasTxt=ds=>pausas(ds).map(p=>p.de+"–"+p.ate+" ("+p.n+")").join(" e ");
 const sessTxt=()=>SESS.map(s=>s.nome+" "+JAN[s.id].join("–")).join(" · ");
@@ -194,10 +208,15 @@ function drawJan(){
     h+="<span class='ag "+(pu?"out":dentro?(pz?"out":"in"):"")+"' style='"+(pu||dentro?"":"background:var(--surface);color:var(--fg)")+"'>"+s.nome+" <b>"+a+"–"+b+"</b>"+(pu?" · PULAR ("+pu+")":dentro?(pz?" · ⛔ PAUSA até "+pz.ate:" · agora"):"")+"</span>"});
   const pt=pausasTxt(sel);
   if(pt)h+="<span style='flex-basis:100%;color:var(--loss);font-weight:600;font-size:.82rem'>⛔ Pausa dentro das sessões hoje: "+pt+"</span>";
+  {const NS=noticias(sel),nm=id=>SESS.find(s=>s.id===id).nome;
+   if(NS.length)h+="<div class='fora'><span class='fh'>📰 Notícias de alto impacto do dia (5 min antes até 15 min depois):</span>"+NS.map(e=>{const now=hoje&&m>=mm(e.de)&&m<mm(e.ate),tag=e.ses.length?(e.ses.every(s=>pl[s])?"sessão já pulada":"⛔ dentro da "+e.ses.map(nm).join(" e ")):"fora das sessões";return "<div class='fr"+(e.ses.length?" in":"")+(now?" now":"")+"'><b>"+e.de+"–"+e.ate+"</b><span>"+e.n+(now?" · agora":"")+"</span><small>"+tag+"</small></div>"}).join("")+"</div>";
+   else if(window.AGN&&AGN.dia(sel))h+="<span style='flex-basis:100%;font-size:.82rem;color:var(--muted)'>📰 Nenhuma notícia de alto impacto (EUA, Euro e Inglaterra) nesse dia.</span>";
+   if(window.AGN)h+=AGN.barra();}
   h+="<span class='hint' style='flex-basis:100%;color:var(--muted);font-size:.78rem'>Fixo: manhã 09:45–11:15 e tarde 14:00–15:30, com pausa todo dia às 10:25–10:45. Payroll e CPI: manhã só 30 min depois da notícia.</span>";
   $("jan").innerHTML=h;
 }
 setInterval(()=>{if($("jan"))drawJan()},60000);
+window.AGN&&AGN.aoMudar(()=>{try{render()}catch(e){}});
 function drawCal(){
   const cal=$("cal");cal.innerHTML="";const t=today();
   let cur=new Date(+START.slice(0,4),+START.slice(5,7)-1,1,12);const end=new Date(END+"T12:00:00");
