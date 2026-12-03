@@ -63,7 +63,7 @@ select.ord{background:var(--surface);padding:8px 10px;font-size:.86rem}
 .nt .pv{font-size:.88rem;color:var(--fg);opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
 .notes.list .nt .pv{-webkit-line-clamp:1;font-size:.84rem}.notes.list .nt{gap:3px;border-radius:11px}.notes.list .nt .tt{font-size:.95rem}.notes.list .nt .ck{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:2px 10px}
 .nt .ck{display:grid;gap:3px;font-size:.88rem}
-.nt .ck label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.nt .ck label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.nt .ck input{cursor:pointer}
 .nt .ck input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent);flex:none;padding:0}
 .nt .ck .x{text-decoration:line-through;color:var(--muted)}
 .nt .ck .mais{color:var(--muted);font-size:.8rem}
@@ -302,7 +302,8 @@ function nova(tipo){
 $("bNova").onclick=()=>nova();$("fab").onclick=()=>nova();
 $("area").addEventListener("change",e=>{const l=e.target.closest("[data-nck]");if(!l)return;const n=notas.find(x=>x.id===l.dataset.nck);if(!n)return;const it=(n.itens||[]).find(x=>x.id===l.dataset.it);if(!it)return;
   it.ok=true;salvarNota(n);setTimeout(renderNotas,220);window.ui&&ui.toast("✓ Item feito")});
-$("area").addEventListener("click",e=>{if(e.target.closest("[data-nck]")||e.target.closest(".drag"))return;const c=e.target.closest(".nt");if(c&&!c._arrastou)abrir(c.dataset.id)});
+/* 03/12/2026: no cartão, só o quadradinho marca como feito; clicar no texto do item abre a nota */
+$("area").addEventListener("click",e=>{if(e.target.closest(".drag"))return;if(e.target.closest("[data-nck]")){if(e.target.matches("input[type=checkbox]"))return;e.preventDefault()}const c=e.target.closest(".nt");if(c&&!c._arrastou)abrir(c.dataset.id)});
 $("area").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("nt"))abrir(e.target.dataset.id)});
 
 /* ---------- 16/11/2026: clicar e segurar numa nota (ou botão direito no PC) abre o menu com Excluir ---------- */
