@@ -880,7 +880,7 @@
    e essa escolha vai junto para a conta, então vale no PC e no celular ===== */
 (function () {
   var file = (decodeURIComponent(location.pathname).split("/").pop() || "index").replace(/\.html?$/i, "") || "index";
-  var RX = /^(filtro_|lucroOB\.filtro$|lucroB3\.filtro$|mc\.mercado$)/; /* 03/12/2026: período, mês e ano não vão mais para a conta — toda página abre no momento atual */
+  var RX = /^(filtro_|lucroOB\.filtro$|lucroB3\.filtro$|mc\.mercado$|mc\.corrFim\.)/; /* 07/12/2026: + fim da corretora (pausa de 20 min vale no PC e no celular) · 03/12/2026: período, mês e ano não vão mais para a conta — toda página abre no momento atual */
   var TK = "mc.prefT", orig = Storage.prototype.setItem, aplicando = false, pend = {}, timer = null;
   var LS; try { LS = window.localStorage; } catch (e) { return; }
   function tget() { try { return JSON.parse(LS.getItem(TK) || "{}") || {}; } catch (e) { return {}; } }
@@ -1000,4 +1000,116 @@
       }).catch(function () {});
     });
   }, 800);
+})();
+
+/* ===== 07/12/2026: trava do botão da corretora (Quotex no OB, Exness no Forex) =====
+   1) O botão só libera DENTRO das sessões do dia (mesmos horários dos Check-lists; sessões puladas
+      por feriado, sexta ou FOMC ficam travadas; no Forex as pausas fixas também travam).
+   2) Depois que você sai da corretora (volta para o app), o botão fica travado por 20 minutos.
+   Se mudar algum horário nos Check-lists, mude aqui também. */
+(function () {
+  var ESPERA = 20 * 60 * 1000;
+  var PER = [["2026-10-29", "2026-12-17"], ["2027-01-11", "2027-03-31"], ["2027-04-01", "2027-06-30"]];
+  var FER_OB = ["2026-11-26", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25"];
+  var CFG = {
+    ob: {
+      host: "quotex.com", nome: "Quotex",
+      jan: { s1: ["08:00", "08:40"], manha: ["09:45", "10:25"], tarde: ["13:30", "14:10"], s4: ["15:00", "15:40"], s5: ["19:30", "20:10"], s6: ["20:30", "21:10"] },
+      pula: function (ds) {
+        var o = {}, P = { "2026-10-28": ["s4"], "2026-10-29": ["manha"], "2026-11-27": ["tarde", "s4"], "2026-12-09": ["s4"], "2026-12-17": ["manha"], "2027-11-26": ["tarde", "s4"] };
+        if (FER_OB.indexOf(ds) >= 0) ["s1", "manha", "tarde", "s4"].forEach(function (s) { o[s] = 1; });
+        (P[ds] || []).forEach(function (s) { o[s] = 1; });
+        if (new Date(ds + "T12:00:00").getDay() === 5) { o.s4 = o.s5 = o.s6 = 1; }
+        return o;
+      },
+      pausas: function () { return []; }
+    },
+    fx: {
+      host: "exness.com", nome: "Exness",
+      jan: { manha: ["09:45", "11:15"], tarde: ["12:00", "13:30"] },
+      pula: function (ds) {
+        var P = { "2026-11-26": ["tarde"], "2027-01-18": ["tarde"], "2027-02-15": ["tarde"], "2027-03-26": ["manha", "tarde"], "2027-03-29": ["manha", "tarde"], "2027-05-03": ["manha", "tarde"], "2027-05-31": ["manha", "tarde"], "2027-06-18": ["tarde"] };
+        var o = {}; (P[ds] || []).forEach(function (s) { o[s] = 1; }); return o;
+      },
+      pausas: function (ds) {
+        var dst = ds < "2026-11-02" || (ds >= "2027-03-14" && ds < "2027-11-07");
+        var p = [["10:25", "10:45"]]; if (dst) p.push(["10:55", "11:15"]); return p;
+      }
+    }
+  };
+  var mi = function (t) { var a = t.split(":"); return +a[0] * 60 + +a[1]; };
+  var hm = function (m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  function hoje(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+
+  /* trechos liberados de hoje (em minutos), já sem sessões puladas e sem pausas */
+  function trechos(k, ds) {
+    var c = CFG[k], g = new Date(ds + "T12:00:00").getDay();
+    if (g === 0 || g === 6 || !PER.some(function (p) { return ds >= p[0] && ds <= p[1]; })) return [];
+    var pl = c.pula(ds), r = [];
+    Object.keys(c.jan).forEach(function (s) { if (!pl[s]) r.push([mi(c.jan[s][0]), mi(c.jan[s][1])]); });
+    c.pausas(ds).forEach(function (p) {
+      var a = mi(p[0]), b = mi(p[1]), n = [];
+      r.forEach(function (t) { if (b <= t[0] || a >= t[1]) n.push(t); else { if (a > t[0]) n.push([t[0], a]); if (b < t[1]) n.push([b, t[1]]); } });
+      r = n;
+    });
+    return r.sort(function (x, y) { return x[0] - y[0]; });
+  }
+  /* {ok:true} ou {ok:false, txt:"..."} */
+  function estado(k) {
+    var agora = new Date(), ds = hoje(agora), m = agora.getHours() * 60 + agora.getMinutes();
+    var fim = +ls("mc.corrFim." + k) || 0, falta = fim + ESPERA - Date.now();
+    var T = trechos(k, ds), dentro = T.filter(function (t) { return m >= t[0] && m < t[1]; })[0];
+    if (falta > 0) {
+      var lib = new Date(fim + ESPERA), mLib = lib.getHours() * 60 + lib.getMinutes();
+      var aindaSessao = T.some(function (t) { return mLib >= t[0] && mLib < t[1]; });
+      return { ok: false, txt: "Pausa de 20 min · libera " + (aindaSessao ? "às " + hm(mLib) : "na próxima sessão") + " (" + Math.ceil(falta / 60000) + " min)" };
+    }
+    if (dentro) return { ok: true, txt: "Corretora · aberta até " + hm(dentro[1]) };
+    var prox = T.filter(function (t) { return t[0] > m; })[0];
+    return { ok: false, txt: prox ? "Fora da sessão · libera às " + hm(prox[0]) : (T.length ? "Sessões de hoje encerradas" : "Fora da sessão · sem sessão hoje") };
+  }
+  function qual(a) { for (var k in CFG) if ((a.getAttribute("href") || "").indexOf(CFG[k].host) >= 0) return k; return null; }
+
+  /* visual dos cartões no painel */
+  function pintar() {
+    document.querySelectorAll("a.tile").forEach(function (a) {
+      var k = qual(a); if (!k) return;
+      var e = estado(k), sm = a.querySelector("small");
+      a.classList.toggle("trava", !e.ok);
+      if (e.ok) a.removeAttribute("aria-disabled"); else a.setAttribute("aria-disabled", "true");
+      a.title = e.ok ? "" : e.txt;
+      if (sm && sm.textContent !== e.txt) sm.textContent = (e.ok ? "" : "🔒 ") + e.txt;
+    });
+  }
+  var st = document.createElement("style");
+  st.textContent = "a.tile.trava{opacity:.55;filter:grayscale(.7);cursor:not-allowed}a.tile.trava:hover{transform:none;box-shadow:none}a.tile.trava small{color:var(--loss,#E11D48)!important;white-space:normal!important}";
+  (document.head || document.documentElement).appendChild(st);
+
+  /* clique: trava fora da sessão / na pausa; se liberado, marca que a corretora foi aberta */
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[href]"); if (!a) return;
+    if (ev.target.closest(".tm") || ev.target.closest(".tiles.org")) return; /* modo de organizar os cartões */
+    var k = qual(a); if (!k) return;
+    var e = estado(k);
+    if (!e.ok) { ev.preventDefault(); ev.stopImmediatePropagation(); if (window.ui && ui.toast) ui.toast("🔒 " + CFG[k].nome + ": " + e.txt, 1); pintar(); return; }
+    ls("mc.corrAberta", JSON.stringify({ k: k, t: Date.now() }));
+  }, true);
+
+  /* "fechou a corretora" = voltou para o app (ou abriu o app de novo) depois de ir para a corretora */
+  function voltou() {
+    var v; try { v = JSON.parse(ls("mc.corrAberta") || "null"); } catch (e) { v = null; }
+    if (v && v.k && Date.now() - (+v.t || 0) > 3000) { ls("mc.corrAberta", null); ls("mc.corrFim." + v.k, String(Date.now())); }
+    pintar();
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") voltou(); });
+  window.addEventListener("focus", voltou);
+  window.addEventListener("pageshow", voltou);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voltou); else voltou();
+
+  /* os cartões são desenhados depois (ao abrir o módulo): repinta quando aparecem e a cada 15 s */
+  var obs = new MutationObserver(function () { obs.disconnect(); pintar(); go(); });
+  function go() { var t = document.getElementById("tiles"); if (t) obs.observe(t, { childList: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+  setInterval(pintar, 15000);
 })();
