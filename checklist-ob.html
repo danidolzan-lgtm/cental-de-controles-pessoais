@@ -210,8 +210,8 @@ const pausasTxt=ds=>pausas(ds).map(p=>p.de+"–"+p.ate+" ("+p.n+")").join(" e ")
 const sessTxt=()=>SESS.map(s=>s.nome+" "+JAN[s.id].join("–")).join(" · ");
 const QS=[
   {id:"hor",k:"Horários",t:ds=>{const pl=pulos(ds),op=SESS.filter(s=>!pl[s.id]),otc=s=>/^s[56]$/.test(s.id),nm=s=>s.nome.replace("Sessão ","").replace(" · OTC","")+" ("+JAN[s.id].join("–")+")",lst=a=>a.length>1?a.slice(0,-1).map(nm).join(", ")+" e "+nm(a[a.length-1]):nm(a[0]),ab=op.filter(s=>!otc(s)),ot=op.filter(otc),g=[];if(ab.length)g.push(lst(ab)+" de dia, no mercado aberto");if(ot.length)g.push(lst(ot)+" à noite, em OTC");return g.length?"Hoje vou operar só "+(op.length>1?"nas sessões ":"na sessão ")+g.join("; e ")+"?":"Hoje não tem sessão para operar — vou ficar fora do mercado?"}},
-  {id:"op",k:"Operacional",t:"Vou entrar só em Respiro, Virada, Muralha, Giro ou Armadilha, com médias 9, 21 e 50 espaçadas, a favor da EMA 250 (o Giro só com a 250 deitada ou virando) e todos os filtros do manual conferidos?"},
-  {id:"ger",k:"Gerenciamento",t:"Mão base definida, Soros nível 1, no máximo 2 entradas em cada sessão, e encerro a sessão se a 1ª der loss?"},
+  {id:"op",k:"Operacional",t:"Vou entrar só em Respiro, Virada, Muralha, Giro ou Armadilha, com médias 9, 21 e 50 espaçadas, a favor da média de 250 (o Giro só com ela deitada ou virando) e todos os filtros do manual conferidos?"},
+  {id:"ger",k:"Gerenciamento",t:"Mão base definida, Soros nível 1, no máximo 2 entradas em cada sessão, e encerro a sessão se a 1ª entrada der loss?"},
   {id:"men",k:"Mentalidade",t:"Estou calmo, aceito o stop e sei que sessão em stop não se recupera, nem logo depois nem na sessão seguinte: se vier o loss, fecho a corretora na hora e só volto na próxima sessão, com a mesma mão?"}
 ];
 let data={}, db=null, sel=null, draft=null;

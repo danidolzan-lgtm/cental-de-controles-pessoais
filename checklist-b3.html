@@ -160,8 +160,8 @@ const pausasTxt=ds=>pausas(ds).map(p=>p.de+"–"+p.ate+" ("+p.n+")").join(" e ")
 const sessTxt=()=>SESS.map(s=>s.nome+" "+JAN[s.id].join("–")).join(" · ");
 const QS=[
   {id:"hor",k:"Horários",t:ds=>{const pl=pulos(ds),op=SESS.filter(s=>!pl[s.id]);return op.length?"Hoje vou operar só nas sessões "+op.map(s=>s.nome+" ("+JAN[s.id].join("–")+")").join(", ")+(pausasTxt(ds)?", respeitando a pausa das "+pausasTxt(ds):"")+"?":"Hoje não tem sessão para operar — vou ficar fora do mercado?"}},
-  {id:"op",k:"Operacional",t:"Vou entrar só em Respiro, Virada, Muralha, Giro ou Armadilha no M2, com médias 9, 21 e 50 espaçadas, a favor da EMA 250 (o Giro só com a 250 deitada ou virando), volume da vela de sinal acima da média, stop técnico dentro do limite (WIN 150 pts · WDO 5 pts), o outro ativo não indo forte no mesmo sentido (WIN × WDO) e todos os filtros do manual conferidos?"},
-  {id:"ger",k:"Gerenciamento",t:"Contratos do meu degrau no Progresso, ordem com stop e alvo de 2x o stop junto (OCO), no máximo 2 operações em cada sessão (manhã e tarde), uma aberta por vez (nunca WIN e WDO juntos), e encerro a sessão no 1º loss?"},
+  {id:"op",k:"Operacional",t:"Vou entrar só em Respiro, Virada, Muralha, Giro ou Armadilha no M2, com médias 9, 21 e 50 espaçadas, a favor da média de 250 (o Giro só com ela deitada ou virando), volume da vela de sinal acima da média, stop técnico dentro do limite (WIN 150 pts · WDO 5 pts), o outro ativo não indo forte no mesmo sentido (WIN × WDO) e todos os filtros do manual conferidos?"},
+  {id:"ger",k:"Gerenciamento",t:"Contratos do meu degrau no Progresso, ordem com stop e alvo de 2x o stop junto (OCO), no máximo 2 operações em cada sessão (manhã e tarde), uma aberta por vez (nunca WIN e WDO juntos), e encerro a sessão se a 1ª operação der loss?"},
   {id:"men",k:"Mentalidade",t:"Estou calmo, aceito o stop e sei que sessão em stop não se recupera, nem logo depois nem na sessão seguinte: se vier o loss, fecho a corretora na hora e só volto na próxima sessão, com os mesmos contratos?"}
 ];
 let data={}, db=null, sel=null, draft=null;
