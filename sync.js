@@ -1068,10 +1068,12 @@
       "html[data-page^=exercicios] .wrap{grid-template-columns:minmax(0,1fr) minmax(380px,500px)!important;align-items:start}" +
       "html[data-page^=exercicios] .wrap>*{grid-column:1/-1}" +
       "html[data-page^=exercicios] .wrap>.panel:has(#sessoes){grid-column:1}" +
-      "html[data-page^=exercicios] .wrap>.panel:has(#cal){grid-column:2;position:sticky;top:calc(var(--stick,64px) + 12px)}" +
+      "html[data-page^=exercicios] .wrap>.panel:has(#cal){grid-column:2}" +
       /* Check-list: perguntas à esquerda, calendário à direita mais estreito */
       "html[data-page^=checklist] .wrap{grid-template-columns:minmax(0,1.4fr) minmax(380px,1fr)!important}" +
-    "}";
+    "}" +
+    /* 09/12/2026: o calendário fica parado no lugar dele (não acompanha a rolagem) */
+    "html[data-page] .wrap>.panel:has(#cal),html[data-page] .panel:has(>#cal){position:static!important;top:auto!important}";
   (document.head || document.documentElement).appendChild(st);
 
   var cur = null, nav = null, obs = null, keys = [];
