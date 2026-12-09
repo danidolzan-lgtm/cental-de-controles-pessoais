@@ -1029,3 +1029,109 @@
     });
   }, 800);
 })();
+
+/* ===== 09/12/2026: calendário de um mês por vez =====
+   Dopamina, Diário, Check-list e Exercícios: o calendário mostra só um mês, com ‹ › para ir e voltar e "Hoje".
+   Abre sempre no mês atual (antes do período, no 1º mês; depois, no último). Casas pequenas no padrão da Dopamina
+   e, no PC, o calendário fica ao lado de onde se digita, sem descer a página. No celular dá para arrastar para o lado. */
+(function () {
+  var file = (decodeURIComponent(location.pathname).split("/").pop() || "").replace(/\.html?$/i, "");
+  if (!/^(dopamina|diario|checklist|exercicios)/.test(file)) return;
+  var MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var st = document.createElement("style");
+  st.textContent =
+    ".mc-pg{display:flex;align-items:center;gap:6px;margin:2px auto 8px;width:100%;box-sizing:border-box;max-width:520px}" +
+    ".mc-pg button{appearance:none;border:1px solid var(--line,#DDE4F2);background:var(--surface,#fff);color:var(--fg,#13203B);border-radius:9px;min-width:36px;height:34px;padding:0 10px;font:600 1.05rem/1 system-ui,sans-serif;cursor:pointer;display:grid;place-items:center}" +
+    ".mc-pg button:hover:not([disabled]){border-color:var(--accent,#2563EB)}" +
+    ".mc-pg button[disabled]{opacity:.3;cursor:default}" +
+    ".mc-pg .mc-pg-hj{font-size:.8rem;margin-left:2px}" +
+    ".mc-pg .mc-pg-t{flex:1;min-width:0;text-align:center;line-height:1.15}" +
+    ".mc-pg .mc-pg-t b{display:block;font-family:var(--f-display,inherit);font-size:1rem}.mc-pg .mc-pg-t b::first-letter{text-transform:uppercase}" +
+    ".mc-pg .mc-pg-t small{display:block;font-size:.72rem;color:var(--muted,#58668A);font-family:var(--f-num,inherit)}.mc-pg .mc-pg-t small:empty{display:none}" +
+    "#cal.mc-paged+.legend,#cal.mc-paged+p+.legend{margin-top:10px}" +
+    "#cal.mc-paged{display:block!important;columns:auto!important;width:100%;box-sizing:border-box;max-width:520px;margin-inline:auto;touch-action:pan-y}" +
+    "#cal.mc-paged>.month{display:none!important}#cal.mc-paged>.month.mc-on{display:grid!important;gap:6px}" +
+    "#cal.mc-paged>.month>h3{display:none!important}" +
+    /* casas pequenas (padrão Dopamina) */
+    "html[data-page^=checklist] #cal .day,html[data-page^=exercicios] #cal .day,html[data-page^=dopamina] #cal .day{aspect-ratio:auto!important;height:38px!important;min-height:0!important;font-size:.82rem}" +
+    "html[data-page^=diario] #cal .month .day{height:50px!important;padding:4px 5px}" +
+    "html[data-page^=diario] #cal.mc-paged,html[data-page^=diario] .mc-pg,html[data-page^=diario] #cal~.legend{max-width:620px}" +
+    "#cal .grid,#cal .dow{gap:4px!important}" +
+    ".mc-pg~.legend,#cal~.legend{max-width:520px;margin-inline:auto}" +
+    /* PC: calendário ao lado de onde se digita */
+    "@media (min-width:1100px){" +
+      /* Diário: calendário à esquerda; degrau/mão/payout e as tabelas à direita */
+      "html[data-page^=diario] .wrap>.panel.cfg{grid-column:2!important}" +
+      "html[data-page^=diario] .wrap>.panel.cfg .row,html[data-page^=diario] .wrap>.panel.cfg>div{grid-template-columns:minmax(0,1fr)!important}" +
+      "html[data-page^=diario] .wrap>.panel:has(#cal){grid-column:1!important;grid-row:span 2;align-self:start}" +
+      /* Exercícios: o dia (onde marca) à esquerda, calendário à direita, fixo ao rolar */
+      "html[data-page^=exercicios] .wrap{grid-template-columns:minmax(0,1fr) minmax(380px,500px)!important;align-items:start}" +
+      "html[data-page^=exercicios] .wrap>*{grid-column:1/-1}" +
+      "html[data-page^=exercicios] .wrap>.panel:has(#sessoes){grid-column:1}" +
+      "html[data-page^=exercicios] .wrap>.panel:has(#cal){grid-column:2;position:sticky;top:calc(var(--stick,64px) + 12px)}" +
+      /* Check-list: perguntas à esquerda, calendário à direita mais estreito */
+      "html[data-page^=checklist] .wrap{grid-template-columns:minmax(0,1.4fr) minmax(380px,1fr)!important}" +
+    "}";
+  (document.head || document.documentElement).appendChild(st);
+
+  var cur = null, nav = null, obs = null, keys = [];
+  function hojeK() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function chave(box) {
+    var h = box.querySelector("h3"), t = (h ? h.textContent : "").toLowerCase();
+    var m = t.match(/(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})/);
+    if (!m) return null;
+    var i = MES.indexOf(m[1] === "marco" ? "março" : m[1]);
+    return m[2] + "-" + String(i + 1).padStart(2, "0");
+  }
+  function nome(k) { return MES[+k.slice(5) - 1] + " de " + k.slice(0, 4); }
+  function montarNav(cal) {
+    if (nav && nav.isConnected) return;
+    nav = document.createElement("div"); nav.className = "mc-pg"; nav.setAttribute("role", "group"); nav.setAttribute("aria-label", "Mês do calendário");
+    nav.innerHTML = "<button type='button' data-v='-1' aria-label='Mês anterior'>‹</button><div class='mc-pg-t' aria-live='polite'><b></b><small></small></div>" +
+      "<button type='button' data-v='1' aria-label='Próximo mês'>›</button><button type='button' class='mc-pg-hj' data-v='0'>Hoje</button>";
+    nav.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || b.disabled) return;
+      var v = +b.dataset.v; if (v === 0) cur = null; else ir(v); aplicar(true);
+    });
+    cal.parentNode.insertBefore(nav, cal);
+  }
+  function ir(v) { var i = keys.indexOf(cur); if (i < 0) return; i = Math.max(0, Math.min(keys.length - 1, i + v)); cur = keys[i]; }
+  function aplicar(mudou) {
+    var cal = document.getElementById("cal"); if (!cal) return;
+    var boxes = [].filter.call(cal.children, function (e) { return e.classList.contains("month"); });
+    if (!boxes.length) return;
+    keys = boxes.map(chave);
+    if (keys.indexOf(null) >= 0) return; // formato desconhecido: deixa como está
+    cal.classList.add("mc-paged"); montarNav(cal);
+    /* setas sempre coladas no calendário; legenda que estiver no meio vai para baixo dele */
+    var meio = nav.nextElementSibling;
+    while (meio && meio !== cal && meio.classList.contains("legend")) { var prox = meio.nextElementSibling; cal.parentNode.insertBefore(meio, cal.nextSibling); meio = prox; }
+    if (nav.nextElementSibling !== cal) cal.parentNode.insertBefore(nav, cal);
+    if (cur == null || keys.indexOf(cur) < 0) { var h = hojeK(); cur = keys.indexOf(h) >= 0 ? h : h < keys[0] ? keys[0] : keys[keys.length - 1]; }
+    var idx = keys.indexOf(cur);
+    boxes.forEach(function (b, i) { var on = i === idx; if (b.classList.contains("mc-on") !== on) b.classList.toggle("mc-on", on); });
+    var h3 = boxes[idx].querySelector("h3"), sm = h3 && h3.querySelector("small");
+    nav.querySelector("b").textContent = nome(cur);
+    nav.querySelector("small").textContent = sm ? sm.textContent : "";
+    nav.querySelector("[data-v='-1']").disabled = idx <= 0;
+    nav.querySelector("[data-v='1']").disabled = idx >= keys.length - 1;
+    var hj = nav.querySelector("[data-v='0']"), hk = hojeK(); hj.disabled = cur === hk || (keys.indexOf(hk) < 0 && (cur === keys[0] && hk < keys[0] || cur === keys[keys.length - 1] && hk > keys[keys.length - 1]));
+    if (mudou) setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 0); // recalcula rótulos das casas ("não operou")
+  }
+  function ligar() {
+    var cal = document.getElementById("cal"); if (!cal) return;
+    var pend = false;
+    obs = new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; aplicar(false); }); } });
+    obs.observe(cal, { childList: true, subtree: true, characterData: true });
+    obs.observe(cal.parentNode, { childList: true });
+    aplicar(false);
+    /* celular: arrastar para o lado troca o mês */
+    var x0 = null, y0 = null;
+    cal.addEventListener("touchstart", function (e) { var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    cal.addEventListener("touchend", function (e) {
+      if (x0 == null) return; var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { ir(dx < 0 ? 1 : -1); aplicar(true); }
+    }, { passive: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar); else ligar();
+})();
