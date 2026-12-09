@@ -908,7 +908,7 @@
    e essa escolha vai junto para a conta, então vale no PC e no celular ===== */
 (function () {
   var file = (decodeURIComponent(location.pathname).split("/").pop() || "index").replace(/\.html?$/i, "") || "index";
-  var RX = /^(filtro_|lucroOB\.filtro$|lucroB3\.filtro$|mc\.mercado$)/; /* 03/12/2026: período, mês e ano não vão mais para a conta — toda página abre no momento atual */
+  var RX = /^(filtro_|lucroOB\.filtro$|lucroB3\.filtro$|lucroFX\.filtro$|mc\.mercado$)/; /* 03/12/2026: período, mês e ano não vão mais para a conta — toda página abre no momento atual */
   var TK = "mc.prefT", orig = Storage.prototype.setItem, aplicando = false, pend = {}, timer = null;
   var LS; try { LS = window.localStorage; } catch (e) { return; }
   function tget() { try { return JSON.parse(LS.getItem(TK) || "{}") || {}; } catch (e) { return {}; } }
@@ -927,7 +927,7 @@
   };
   function daPagina(k) {
     return k.indexOf(file) >= 0 || (file === "lucro-ob" && k === "lucroOB.filtro") || (file === "lucro-b3" && k === "lucroB3.filtro") ||
-      (file === "lucro-fx" && k === "lucroFX.mes") || (/^diario/.test(file) && /^filtro_/.test(k)) || (file === "index" && k === "mc.mercado");
+      (file === "lucro-fx" && k === "lucroFX.filtro") || (/^diario/.test(file) && /^filtro_/.test(k)) || (file === "index" && k === "mc.mercado");
   }
   setTimeout(function () {
     if (!window.claude) return;

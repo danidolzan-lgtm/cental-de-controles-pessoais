@@ -87,6 +87,7 @@ input[type=date],input[type=text]{font:inherit;font-family:var(--f-num);color:va
 .tbl td:first-child,.tbl th:first-child{text-align:left}
 .tbl tfoot td{font-weight:600;border-bottom:0}
 .tw{overflow-x:auto}
+.filters{display:grid;gap:8px}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{appearance:none;font:inherit;font-size:.83rem;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer}.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}.range{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.83rem;color:var(--muted)}.range input{font:inherit;font-size:.83rem;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:5px 8px}.perLbl{font-size:.8rem;color:var(--muted)}
 .mnav{display:flex;gap:8px;align-items:center}
 .mnav b{min-width:150px;text-align:center}
 .mnav b::first-letter{text-transform:uppercase}
@@ -104,9 +105,14 @@ summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:1r
     <div><h1>Lucro Forex</h1><div class="sub">Resultado de cada dia na corretora, em dólar, com comissão e swap. A cotação do dólar do dia já converte para reais e alimenta o IR Forex.</div></div>
     <div class="status" id="status">Carregando…</div>
   </div>
+  <!-- 09/12/2026: mesmos filtros do Lucro OB e do Lucro B3 (no lugar do ‹ mês ›) -->
+  <div class="filters">
+    <div class="chips" id="fPer"></div>
+    <div class="range" id="fRange" hidden><label>De <input type="date" id="fDe"></label><label>até <input type="date" id="fAte"></label></div>
+  </div>
   <div class="kpis">
-    <div class="panel"><div class="lbl">Líquido do mês (US$)</div><div class="big" id="kMesU">US$ 0,00</div><div class="hint" id="kMesSub"></div></div>
-    <div class="panel"><div class="lbl">Líquido do mês (R$)</div><div class="big" id="kMesR">R$ 0,00</div><div class="hint">pela cotação de cada dia</div></div>
+    <div class="panel"><div class="lbl">Líquido do período (US$)</div><div class="big" id="kMesU">US$ 0,00</div><div class="hint" id="kMesSub"></div></div>
+    <div class="panel"><div class="lbl">Líquido do período (R$)</div><div class="big" id="kMesR">R$ 0,00</div><div class="hint">pela cotação de cada dia</div></div>
     <div class="panel"><div class="lbl">Líquido do ano (R$)</div><div class="big" id="kAnoR">R$ 0,00</div><div class="hint" id="kAnoU"></div></div>
   </div>
   <div class="panel ib">
@@ -121,7 +127,7 @@ summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:1r
     <p class="hint" style="margin:0">Use o fechamento do dia na plataforma (MT5 ou cTrader): o resultado das operações fechadas naquele dia. A cotação é a PTAX do Banco Central do dia; em fim de semana ou feriado vale a do último dia útil antes.</p>
   </div>
   <div class="panel" style="display:grid;gap:10px">
-    <div class="mh"><h2>Dias lançados</h2><div class="mnav"><button type="button" class="btn" id="mPrev" aria-label="Mês anterior">‹</button><b id="mLbl"></b><button type="button" class="btn" id="mNext" aria-label="Próximo mês">›</button></div></div>
+    <div class="mh"><h2>Dias lançados</h2><span class="perLbl" id="mLbl"></span></div>
     <div class="tw"><table class="tbl"><thead><tr><th>Dia</th><th>Operações</th><th>Comissão/swap</th><th>Líquido US$</th><th>Cotação</th><th>Líquido R$</th><th></th></tr></thead><tbody id="tDias"></tbody><tfoot id="fDias"></tfoot></table></div>
   </div>
 </div>
@@ -132,23 +138,49 @@ const us=v=>(v<0?"-":"")+"US$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFract
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const n2=v=>(v<0?"−":v>0?"+":"")+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-let dias={}, db=null, mes=hoje().slice(0,7); // 03/12/2026: sempre abre no mês atual
+let dias={}, db=null;
+/* 09/12/2026: filtros iguais aos do Lucro OB e do Lucro B3 */
+const LSF="lucroFX.filtro", pad=n=>String(n).padStart(2,"0"), ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const CH=[["hoje","Hoje"],["semana","Esta semana"],["7d","7 dias"],["mes","Este mês"],["mesant","Mês passado"],["30d","30 dias"],["ano","Este ano"],["tudo","Tudo"],["custom","Período…"]];
+let F={per:"mes",de:"",ate:""};
+try{Object.assign(F,JSON.parse(localStorage.getItem(LSF)||"{}"))}catch(e){}
+if(!CH.some(c=>c[0]===F.per))F.per="mes";
+function bounds(){
+  const now=new Date(),h=hoje(),back=n=>{const d=new Date(now);d.setDate(d.getDate()-n);return ymd(d)};
+  switch(F.per){
+    case "hoje":return [h,h];
+    case "semana":return [back(now.getDay()),h];
+    case "7d":return [back(6),h];
+    case "30d":return [back(29),h];
+    case "ano":return [now.getFullYear()+"-01-01",h];
+    case "mes":return [h.slice(0,8)+"01",h];
+    case "mesant":{const a=new Date(now.getFullYear(),now.getMonth()-1,1),b=new Date(now.getFullYear(),now.getMonth(),0);return [ymd(a),ymd(b)]}
+    case "custom":return [F.de||"0000",F.ate||"9999"];
+    default:return ["0000","9999"];
+  }
+}
+function salvaF(){try{localStorage.setItem(LSF,JSON.stringify(F))}catch(x){}}
+function chips(){
+  const el=$("fPer");el.innerHTML=CH.map(([k,l])=>"<button type='button' data-k='"+k+"' class='"+(F.per===k?"on":"")+"'>"+l+"</button>").join("");
+  $("fRange").hidden=F.per!=="custom";if(F.per==="custom"){$("fDe").value=F.de;$("fAte").value=F.ate}
+}
 const liqU=d=>r2((+d.op||0)-Math.abs(+d.cus||0));
 const liqR=d=>+d.ptax>0?r2(liqU(d)*(+d.ptax)):null;
 function lsLoad(){try{const r=JSON.parse(localStorage.getItem(LS)||"null");if(r)dias=r}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(dias))}catch(e){}}
 function setStatus(t){$("status").textContent=t}
-function render(){try{localStorage.setItem("lucroFX.mes",mes)}catch(e){}
-  $("mLbl").textContent=new Date(mes+"-15T12:00:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
-  const ks=Object.keys(dias).filter(k=>k.startsWith(mes)).sort();
+function render(){chips();
+  const [fa,fb]=bounds(),br=x=>x.split("-").reverse().join("/");
+  $("mLbl").textContent=F.per==="tudo"?"todos os dias":fa===fb?br(fa):br(fa)+" a "+br(fb);
+  const ks=Object.keys(dias).filter(k=>k>=fa&&k<=fb).sort();
   let tu=0,tr=0,to=0,tc=0,semPtax=0;
   $("tDias").innerHTML=ks.length?ks.map(k=>{const d=dias[k],u=liqU(d),r=liqR(d);tu+=u;to+=+d.op||0;tc+=Math.abs(+d.cus||0);if(r==null)semPtax++;else tr+=r;
-    return "<tr><td>"+k.slice(8,10)+"/"+k.slice(5,7)+"</td><td class='"+((+d.op||0)>=0?"pos":"neg")+"'>"+n2(+d.op||0)+"</td><td>"+(d.cus?"−"+Math.abs(+d.cus).toLocaleString("pt-BR",{minimumFractionDigits:2}):"0,00")+"</td><td class='"+(u>=0?"pos":"neg")+"'>"+n2(u)+"</td><td>"+(+d.ptax>0?(+d.ptax).toLocaleString("pt-BR",{minimumFractionDigits:4}):"<span class='neg'>falta</span>")+"</td><td class='"+(r==null?"":r>=0?"pos":"neg")+"'>"+(r==null?"–":n2(r))+"</td><td><button type='button' class='x' data-del='"+k+"' aria-label='Apagar o dia'>✕</button></td></tr>"}).join(""):"<tr><td colspan='7' class='hint' style='text-align:left;font-family:var(--f-body)'>Nenhum dia lançado neste mês.</td></tr>";
-  $("fDias").innerHTML=ks.length?"<tr><td>Mês</td><td>"+n2(r2(to))+"</td><td>"+(tc?"−"+r2(tc).toLocaleString("pt-BR",{minimumFractionDigits:2}):"0,00")+"</td><td class='"+(tu>=0?"pos":"neg")+"'>"+n2(r2(tu))+"</td><td></td><td class='"+(tr>=0?"pos":"neg")+"'>"+n2(r2(tr))+"</td><td></td></tr>":"";
+    return "<tr><td>"+k.slice(8,10)+"/"+k.slice(5,7)+"</td><td class='"+((+d.op||0)>=0?"pos":"neg")+"'>"+n2(+d.op||0)+"</td><td>"+(d.cus?"−"+Math.abs(+d.cus).toLocaleString("pt-BR",{minimumFractionDigits:2}):"0,00")+"</td><td class='"+(u>=0?"pos":"neg")+"'>"+n2(u)+"</td><td>"+(+d.ptax>0?(+d.ptax).toLocaleString("pt-BR",{minimumFractionDigits:4}):"<span class='neg'>falta</span>")+"</td><td class='"+(r==null?"":r>=0?"pos":"neg")+"'>"+(r==null?"–":n2(r))+"</td><td><button type='button' class='x' data-del='"+k+"' aria-label='Apagar o dia'>✕</button></td></tr>"}).join(""):"<tr><td colspan='7' class='hint' style='text-align:left;font-family:var(--f-body)'>Nenhum dia lançado neste período.</td></tr>";
+  $("fDias").innerHTML=ks.length?"<tr><td>Total</td><td>"+n2(r2(to))+"</td><td>"+(tc?"−"+r2(tc).toLocaleString("pt-BR",{minimumFractionDigits:2}):"0,00")+"</td><td class='"+(tu>=0?"pos":"neg")+"'>"+n2(r2(tu))+"</td><td></td><td class='"+(tr>=0?"pos":"neg")+"'>"+n2(r2(tr))+"</td><td></td></tr>":"";
   $("kMesU").textContent=us(r2(tu));$("kMesU").className="big "+(tu>0?"pos":tu<0?"neg":"");
   $("kMesR").textContent=brl(r2(tr));$("kMesR").className="big "+(tr>0?"pos":tr<0?"neg":"");
   $("kMesSub").textContent=ks.length?ks.length+" dia"+(ks.length>1?"s":"")+(semPtax?" · "+semPtax+" sem cotação":""):"";
-  const y=mes.slice(0,4);let ar=0,au=0;Object.keys(dias).filter(k=>k.startsWith(y)).forEach(k=>{au+=liqU(dias[k]);const r=liqR(dias[k]);if(r!=null)ar+=r});
+  const y=String(new Date().getFullYear());let ar=0,au=0;Object.keys(dias).filter(k=>k.startsWith(y)).forEach(k=>{au+=liqU(dias[k]);const r=liqR(dias[k]);if(r!=null)ar+=r});
   $("kAnoR").textContent=brl(r2(ar));$("kAnoR").className="big "+(ar>0?"pos":ar<0?"neg":"");$("kAnoU").textContent=y+" · "+us(r2(au));
 }
 async function salvarDia(d){dias[d.date]=d;lsSave();render();
@@ -167,7 +199,7 @@ async function buscaPtax(ds){
   msg.textContent="Cotação não encontrada. Digite à mão.";return null}
 $("dData").value=hoje();
 const preenche=()=>{const d=dias[$("dData").value];$("dOp").value=d?d.op:"";$("dCus").value=d&&d.cus?d.cus:"";$("dPtax").value=d&&d.ptax?d.ptax:"";$("ptaxMsg").textContent=""};
-$("dData").addEventListener("change",()=>{preenche();if($("dData").value)mes=$("dData").value.slice(0,7);render()});
+$("dData").addEventListener("change",()=>{preenche()});
 $("dBusca").addEventListener("click",async()=>{const ds=$("dData").value;if(!ds)return;const v=await buscaPtax(ds);if(v)$("dPtax").value=v});
 $("dSalvar").addEventListener("click",async()=>{
   const ds=$("dData").value,op=parseFloat($("dOp").value);if(!ds){window.ui&&ui.toast("Escolha o dia",1);return}
@@ -175,10 +207,14 @@ $("dSalvar").addEventListener("click",async()=>{
   let px=parseFloat($("dPtax").value);
   if(!(px>0)){const v=await buscaPtax(ds);if(v){px=v;$("dPtax").value=v}}
   const d={date:ds,op:r2(op),cus:r2(Math.abs(parseFloat($("dCus").value)||0)),ptax:px>0?px:null};
-  mes=ds.slice(0,7);await salvarDia(d);window.ui&&ui.toast(px>0?"✓ Dia salvo":"✓ Salvo · falta a cotação para o IR")});
+  {const [fa,fb]=bounds();if(ds<fa||ds>fb){F.per="tudo";salvaF()}} // dia fora do filtro: mostra Tudo para ele aparecer
+  await salvarDia(d);window.ui&&ui.toast(px>0?"✓ Dia salvo":"✓ Salvo · falta a cotação para o IR")});
 $("tDias").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;if(confirm("Apagar o dia "+b.dataset.del.split("-").reverse().join("/")+"?"))apagarDia(b.dataset.del)});
-$("mPrev").addEventListener("click",()=>{const d=new Date(mes+"-15T12:00:00");d.setMonth(d.getMonth()-1);mes=d.toISOString().slice(0,7);render()});
-$("mNext").addEventListener("click",()=>{const d=new Date(mes+"-15T12:00:00");d.setMonth(d.getMonth()+1);mes=d.toISOString().slice(0,7);render()});
+$("fPer").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;F.per=b.dataset.k;
+  if(F.per==="custom"&&!F.de){const ks=Object.keys(dias).sort();if(ks.length){F.de=ks[0];F.ate=ks[ks.length-1]}}
+  salvaF();render()});
+$("fDe").addEventListener("change",e=>{F.de=e.target.value;salvaF();render()});
+$("fAte").addEventListener("change",e=>{F.ate=e.target.value;salvaF();render()});
 lsLoad();preenche();render();setStatus("Conectando…");
 (async()=>{
   try{db=window.claude?await window.claude.use("db"):null}catch(e){db=null}
