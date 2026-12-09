@@ -1,6 +1,24 @@
 /* Sincronização dos controles com o Firebase (login + Firestore).
    Cada página carrega este arquivo com data-app="nome-do-controle".
    Os dados ficam em users/{seu uid}/apps/{controle}/... e só a sua conta lê e grava. */
+
+/* ===== 09/12/2026: começo de 2027 do zero =====
+   OB, B3, Forex (todas as páginas) e Exercícios passaram a gravar em chaves novas da conta (final "-27").
+   Os dados de 2026 continuam guardados nas chaves antigas (nada foi apagado na conta) e aparecem na cópia de segurança.
+   Aqui, uma vez por aparelho, sai a cópia local de 2026 para ela não aparecer nas páginas nem subir de novo. */
+(function () {
+  try {
+    if (localStorage.getItem("mc.zera2027") === "1") return;
+    ["analiseOB.v2", "analiseB3.v2", "analiseFX.v1", "checklistOB3.v1", "checklistB3n.v1", "checklistFX.v1",
+     "diarioOB3.v1", "diarioB3n.v1", "diarioFX.v1", "diarioOB2.v1", "diarioB3m.v1", "diarioFX.antigo",
+     "dopaminaOB.v3", "dopaminaB3n.v1", "dopaminaFX.v1",
+     "progressoOB2.v1", "progressoB3m.v1", "progressoFX.v1", "simuladorOB.v1", "simuladorB3.v1", "simuladorFX.v1", "loteParFX.v1",
+     "lucroOB2.v1", "lucroB3.v1", "lucroFX.v1", "irOB3.v1", "irOB3.v1.man", "irB3n.v1", "irFX.v1", "exercicios2.v1"
+    ].forEach(function (k) { localStorage.removeItem(k); });
+    localStorage.setItem("mc.zera2027", "1");
+  } catch (e) {}
+})();
+
 (function () {
   var me = document.currentScript;
   var APP = (me && me.dataset.app) || "geral";
@@ -730,7 +748,15 @@
     "limpeza": ["lotes"], "lucro-b3": ["dias"], "lucro-ob2": ["meses"], "notas": ["notas", "blocos"], "oracao": ["consagracoes"],
     "progresso-b3m": ["estado/progresso", "estado/simulador"], "progresso-ob2": ["estado/progresso", "estado/simulador"], "receitas": ["receitas"], "salario": ["meses"],
     "analise-fx": ["analises2"], "checklist-fx": ["dias"], "diario-fx": ["dias", "config/geral"], "dopamina-fx": ["dias"], "lucro-fx": ["dias"], "ir-fx": ["config/geral"],
-    "progresso-fx": ["estado/progresso", "estado/simulador"]
+    "progresso-fx": ["estado/progresso", "estado/simulador"],
+    /* 09/12/2026: chaves de 2027 (as de cima ficam com os dados de 2026) */
+    "analise-ob-27": ["analises2"], "analise-b3-27": ["analises2"], "analise-fx-27": ["analises2"],
+    "checklist-ob-27": ["dias"], "checklist-b3-27": ["dias"], "checklist-fx-27": ["dias"],
+    "diario-ob-27": ["dias", "config/geral"], "diario-b3-27": ["dias", "config/geral"], "diario-fx-27": ["dias", "config/geral"],
+    "dopamina-ob-27": ["dias"], "dopamina-b3-27": ["dias"], "dopamina-fx-27": ["dias"],
+    "progresso-ob-27": ["estado/progresso", "estado/simulador"], "progresso-b3-27": ["estado/progresso", "estado/simulador"], "progresso-fx-27": ["estado/progresso", "estado/simulador", "estado/lotepar"],
+    "lucro-ob-27": ["meses"], "lucro-b3-27": ["dias"], "lucro-fx-27": ["dias"],
+    "ir-ob-27": ["meses"], "ir-b3-27": ["meses"], "ir-fx-27": ["config/geral"], "exercicios-27": ["dias", "config/geral"]
   };
   function backup(uid, btn) {
     var txt = btn ? btn.textContent : ""; if (btn) { btn.disabled = true; btn.textContent = "Baixando…"; }
@@ -814,9 +840,11 @@
 (function () {
   var file = (decodeURIComponent(location.pathname).split("/").pop() || "").replace(/\.html?$/i, "");
   /* 24/11/2026: limite de 19/11 retirado; os controles do trade voltam a contar desde 29/10/2026 (Exercícios volta a 03/11, como era) */
-  var INI = /^exercicios/.test(file) ? "2026-11-03" : "2026-10-29";
+  /* 09/12/2026: 2026 saiu. OB, B3 e Forex: um período só, 11/01 a 30/06/2027. Exercícios: de 01/01/2027 em diante, sem fim. */
+  var EXE = /^exercicios/.test(file);
+  var INI = EXE ? "2027-01-01" : "2027-01-11", FIM = EXE ? "9999-12-31" : "2027-06-30";
   window.mcInicio = INI; window.mcInicioHora = "00:00";
-  window.mcBloqueado = function (ds) { return ds < INI || (ds >= "2026-12-18" && ds <= "2027-01-10") || ds > "2027-06-30"; };
+  window.mcBloqueado = function (ds) { return ds < INI || ds > FIM; };
   var st = document.createElement("style");
   st.textContent =
     ".day.bloq,.legend i.bloq-i{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--loss,#C2410C) 16%,transparent) 0 2px,transparent 2px 7px),color-mix(in srgb,var(--muted,#58668A) 8%,var(--surface,#fff))!important;border:1px dotted color-mix(in srgb,var(--muted,#58668A) 60%,transparent)!important;color:color-mix(in srgb,var(--muted,#58668A) 75%,transparent)!important}" +
@@ -866,7 +894,7 @@
         inp.addEventListener("change", function () {
           var v = inp.value; if (!v || !window.mcBloqueado(v)) return;
           inp.value = "";
-          var m = "Dia bloqueado: fora do período (conta de 29/10/2026 até 17/12, e volta em 11/01)";
+          var m = "Dia bloqueado: fora do período (11/01 a 30/06/2027)";
           if (window.ui && ui.toast) ui.toast(m); else alert(m);
         }, true);
       });

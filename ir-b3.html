@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2563EB"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="sync.js" data-app="ir-b3n"></script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{overflow-x:hidden}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.voltar{display:inline-block;margin:12px 16px 0;font:600 14px system-ui,sans-serif;color:inherit;opacity:.7;text-decoration:none}</style></head><body><a class="voltar" href="index.html">← Central de Controles Pessoais</a><title>IR B3</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2563EB"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="sync.js" data-app="ir-b3-27"></script><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{overflow-x:hidden}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.voltar{display:inline-block;margin:12px 16px 0;font:600 14px system-ui,sans-serif;color:inherit;opacity:.7;text-decoration:none}</style></head><body><a class="voltar" href="index.html">← Central de Controles Pessoais</a><title>IR B3</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 /* Layout: seletor de ano, resumo (IR do ano, prejuízos a compensar), um cartão por mês com os lançamentos e o DARF calculado, regras no fim. */
@@ -138,7 +138,11 @@ let res={}, db=null, year=YEARS[YEARS.length-1]; // 03/12/2026: sempre abre no a
 const $=id=>document.getElementById(id);
 const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=v=>Math.round(v*100)/100;
-function load(){try{const r=JSON.parse(localStorage.getItem(LS)||"null");if(r)res=r}catch(e){}}
+/* 09/12/2026: o day trade de cada mês vem do Lucro B3 (como no IR OB e no IR Forex). Mês digitado à mão vale no lugar; "Zerar mês" volta ao Lucro B3. */
+const LUCB="lucroB3.v1";let luc={};
+function lucMes(m){const o={};Object.keys(m||{}).forEach(ds=>{const x=m[ds]||{},k=String(x.d||ds).slice(0,7);if(k.length<7)return;const op=+x.b||0,tx=+x.t||0,ir=+x.i||0;const a=o[k]=o[k]||{n:0,op:0,tx:0,ir:0,dias:[]};a.n++;a.op+=op;a.tx+=tx;a.ir+=ir;const d=String(x.d||ds);a.dias.push({d:d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4),s:d,op:r2(op),tx:r2(tx),ir:r2(ir)})});Object.values(o).forEach(a=>{a.op=r2(a.op);a.tx=r2(a.tx);a.ir=r2(a.ir);a.dias.sort((x,y)=>x.s<y.s?-1:1)});return o}
+function ef(k){const r=res[k]||{},L=luc[k];if(!L||r.manual)return r;return Object.assign({},r,{dtOp:L.op,dtTx:L.tx,dt:r2(L.op-L.tx),dtIrrf:L.ir,dias:L.dias,auto:true})}
+function load(){try{const r=JSON.parse(localStorage.getItem(LS)||"null");if(r)res=r}catch(e){}try{luc=lucMes(JSON.parse(localStorage.getItem(LUCB)||"{}"))}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(res))}catch(e){}}
 function allMonths(){const a=[];YEARS.forEach(y=>{for(let m=1;m<=12;m++){const k=y+"-"+String(m).padStart(2,"0");if(k>=FIRST&&k<=IR_FIM)a.push(k)}});return a}
 function venc(k){const [y,m]=k.split("-").map(Number);const d=new Date(y,m+1,0,12);while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()-1);return d.toLocaleDateString("pt-BR")}
@@ -149,7 +153,7 @@ function compute(){
   const out={};let pDT=0,pSW=0,sDT=0,sSW=0,pend=0,lastY=null;
   for(const k of allMonths()){
     const y=+k.slice(0,4); if(y!==lastY){sDT=0;sSW=0;lastY=y}
-    const r=res[k]||{}, dt=dtOf(r), sw=+r.sw||0, iDT=+r.dtIrrf||0, iSW=+r.swIrrf||0;
+    const r=ef(k), dt=dtOf(r), sw=+r.sw||0, iDT=+r.dtIrrf||0, iSW=+r.swIrrf||0;
     const o={dt,op:opOf(r)||0,tx:txOf(r)||0,sw,pDTini:pDT,pSWini:pSW};
     // day trade
     let bDT=0; if(dt>=0){bDT=Math.max(0,dt-pDT);pDT=Math.max(0,pDT-dt)}else pDT+= -dt;
@@ -168,11 +172,13 @@ function compute(){
 
 /* ---------- tela ---------- */
 const sg=v=>(v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
-function val(k,f){const v=(res[k]||{})[f];return v==null?"":v}
+function val(k,f){const v=ef(k)[f];return v==null?"":v}
+function fonte(k){const r=ef(k),L=luc[k];return r.auto?"Vem do Lucro B3: "+L.n+(L.n===1?" pregão":" pregões")+" · muda sozinho quando você mexe no Lucro":r.manual&&L?"Digitado à mão · Lucro B3: "+sg(r2(L.op-L.tx))+" (Zerar mês para voltar ao Lucro)":res[k]&&FIELDS.some(f=>res[k][f]!=null)?"Digitado à mão":"Sem dias no Lucro B3"}
 function cardHTML(k){
-  const r=res[k]||{}, swOpen=r.sw!=null||r.swIrrf!=null||r.isento;
+  const r=ef(k), swOpen=r.sw!=null||r.swIrrf!=null||r.isento;
   return "<div class='panel mes' data-k='"+k+"'>"+
     "<div class='mh'><h2>"+nome(k)+"</h2><span class='darf' data-out='darf'></span></div>"+
+    "<div class='hint' data-out='fonte' style='font-size:.8rem;margin:-4px 0 2px'>"+fonte(k)+"</div>"+
     "<div class='st' data-out='st'></div>"+
     "<div class='f'><label for='op-"+k+"'>Ganho ou perda (R$)<input id='op-"+k+"' type='number' step='0.01' inputmode='decimal' data-f='dtOp' value='"+(opOf(r)??"")+"' placeholder='+ ganho  /  − perda'></label>"+
     "<label for='tx-"+k+"'>Taxas e custos (R$)<input id='tx-"+k+"' type='number' step='0.01' min='0' inputmode='decimal' data-f='dtTx' value='"+(txOf(r)??"")+"' placeholder='0,00'></label>"+
@@ -189,7 +195,7 @@ function cardHTML(k){
 }
 /* 03/12/2026: valores dentro dos quadros em verde (positivo) e vermelho (negativo); taxas sempre em vermelho */
 function cor(el){const f=el.dataset.f,v=parseFloat(el.value)||0;el.classList.remove("pos","neg");if(!v||f==="dtIrrf"||f==="swIrrf")return;el.classList.add(f==="dtTx"?"neg":v>0?"pos":"neg")}
-function render(){if(!YEARS.includes(2025)&&Object.keys(res).some(k=>String(k).startsWith("2025"))){YEARS.unshift(2025)} /* 24/11/2026: 2025 aparece só quando tiver dados */
+function render(){if(!YEARS.includes(2025)&&[...Object.keys(res),...Object.keys(luc)].some(k=>String(k).startsWith("2025"))){YEARS.unshift(2025)} /* 24/11/2026: 2025 aparece só quando tiver dados */
   $("years").innerHTML="";
   $("years").innerHTML="<label class='ysel'><span>Ano</span><select aria-label='Escolha o ano'>"+YEARS.map(y=>"<option value='"+y+"'"+(y===year?" selected":"")+">"+y+"</option>").join("")+"</select></label>";$("years").querySelector("select").onchange=e=>{year=+e.target.value;try{localStorage.setItem("mc.irAno.ir-b3",String(year))}catch(x){}render()};
   $("meses").innerHTML=allMonths().filter(k=>+k.slice(0,4)===year).map(cardHTML).join("");
@@ -201,7 +207,7 @@ function update(){
   ks.forEach(k=>{
     const c=C[k], card=document.querySelector(".mes[data-k='"+k+"']"); resAno+=c.dt+c.sw; irAno+=c.darf; opAno+=c.op; txAno+=c.tx;
     if(!card)return;
-    const has=res[k]&&FIELDS.some(f=>res[k][f]!=null);
+    const e0=ef(k), has=FIELDS.some(f=>e0[f]!=null);
     card.querySelector("[data-out=darf]").innerHTML="";0&&!has&&!c.pendIn?"<small>sem lançamento</small>":c.darf>0?brl(c.darf)+"<small>vence "+venc(k)+"</small>":c.acum>0?"<span class='hint'>acumula "+brl(c.acum)+"</span>":"<small>sem DARF</small>";
     let h="";
     if(has||c.pendIn){
@@ -218,9 +224,10 @@ function update(){
       else if(c.darf>0) h+="<div><b>DARF 6015: "+brl(c.darf)+"</b> até "+venc(k)+"</div>";
     }
     card.querySelector("[data-out=calc]").innerHTML=h;
+    const fo=card.querySelector("[data-out=fonte]"),ft=fonte(k);if(fo&&fo.textContent!==ft)fo.textContent=ft;
     card.querySelectorAll("input[type=number]").forEach(cor);
     const st=card.querySelector("[data-out=st]"), pago=!!(res[k]&&res[k].pago);
-    if(!has&&!c.pendIn){st.className="st vazio";st.innerHTML="<b>Sem lançamento</b><span>Suba o extrato do mês ou digite o resultado abaixo.</span>"}
+    if(!has&&!c.pendIn){st.className="st vazio";st.innerHTML="<b>Sem lançamento</b><span>Lance os dias no Lucro B3 (ou digite o resultado abaixo).</span>"}
     else if(c.darf>0){st.className="st "+(pago?"pago":"deve");st.innerHTML="<span class='tag'>"+(pago?"DARF paga":"DARF devida")+"</span><b>"+brl(c.darf)+"</b><span>Código 6015 · vence "+venc(k)+"</span><label class='chk'><input type='checkbox' data-f='pago'"+(pago?" checked":"")+"> Já paguei</label>"}
     else if(c.acum>0){st.className="st acum";st.innerHTML="<span class='tag'>Não paga agora</span><b>"+brl(c.acum)+"</b><span>Menor que R$ 10,00: soma no DARF do próximo mês.</span>"}
     else if(c.dt<0||c.sw<0){st.className="st prej";st.innerHTML="<span class='tag'>Sem DARF · prejuízo</span><b>"+brl(c.pDT+c.pSW)+"</b><span>Prejuízo acumulado que abate lucro dos próximos meses.</span>"}
@@ -245,6 +252,8 @@ $("meses").addEventListener("input",e=>{if(e.target.matches("input[type=number]"
 $("meses").addEventListener("change",e=>{
   const el=e.target, f=el.dataset.f; if(!f)return;
   const k=el.closest(".mes").dataset.k; res[k]=res[k]||{};
+  /* mexeu no day trade de um mês que vinha do Lucro B3: passa a valer o digitado (parte do que estava no Lucro) */
+  if((f==="dtOp"||f==="dtTx"||f==="dtIrrf")&&!res[k].manual){if(luc[k]){const L=luc[k];Object.assign(res[k],{dtOp:L.op,dtTx:L.tx,dt:r2(L.op-L.tx),dtIrrf:L.ir})}res[k].manual=true}
   if(f==="isento"||f==="pago"){if(el.checked)res[k][f]=true;else delete res[k][f]}
   else{
     if((f==="dtOp"||f==="dtTx")&&res[k].dtOp==null&&res[k].dt!=null)res[k].dtOp=res[k].dt;
@@ -264,6 +273,9 @@ load();render();$("status").textContent="Conectando…";
 (async()=>{
   try{db=window.claude?await window.claude.use("db"):null}catch(e){db=null}
   if(!db){$("status").textContent="Salvando neste aparelho";return}
+  if(db.app)db.app("lucro-b3-27").collection("dias").onSnapshot(q=>{const m={};q.docs.forEach(d=>{m[d.id]=d.data()});luc=lucMes(m);try{localStorage.setItem(LUCB,JSON.stringify(m))}catch(e){}
+    const a=document.activeElement; if(!(a&&a.closest&&a.closest("#meses")))render(); else update();
+    $("status").textContent="Sincronizado"},()=>{});
   db.collection("meses").onSnapshot(q=>{
     const r={};q.docs.forEach(d=>{r[d.id]=d.data()});res=r;lsSave();
     const a=document.activeElement; if(!(a&&a.closest&&a.closest("#meses")))render(); else update();
@@ -271,7 +283,7 @@ load();render();$("status").textContent="Conectando…";
   },()=>{$("status").textContent="Sem conexão com o salvamento"});
 })();
 window.__ir={compute,get res(){return res}};
-window.IRB3={FIRST,lancar(k,op,tx,irrf,dias){res[k]=Object.assign({},res[k]||{},{dtOp:r2(op),dtTx:r2(tx),dt:r2(op-tx),dtIrrf:r2(irrf),dias:dias||[]});const y=+k.slice(0,4);if(YEARS.includes(y)&&y!==year){year=y}render();persist(k);$("status").textContent="Lançado em "+nome(k)}};
+window.IRB3={FIRST,lancar(k,op,tx,irrf,dias){res[k]=Object.assign({},res[k]||{},{manual:true,dtOp:r2(op),dtTx:r2(tx),dt:r2(op-tx),dtIrrf:r2(irrf),dias:dias||[]});const y=+k.slice(0,4);if(YEARS.includes(y)&&y!==year){year=y}render();persist(k);$("status").textContent="Lançado em "+nome(k)}};
 </script>
 <script>
 /* Leitura de notas de corretagem (PDF) e extratos/relatórios (Excel/CSV) → resultado de day trade por mês. */

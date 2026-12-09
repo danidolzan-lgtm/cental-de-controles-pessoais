@@ -706,7 +706,7 @@ function rDoProg(){
 try{pgSt=JSON.parse(localStorage.getItem("progressoB3m.v1")||"null")}catch(e){}
 try{pgSim=JSON.parse(localStorage.getItem("simuladorB3.v1")||"null")}catch(e){}
 rDoProg();
-(async()=>{let d=null;try{d=window.claude?await window.claude.use("db"):null}catch(e){}if(!d||!d.app)return;const P=d.app("progresso-b3m");
+(async()=>{let d=null;try{d=window.claude?await window.claude.use("db"):null}catch(e){}if(!d||!d.app)return;const P=d.app("progresso-b3-27");
   P.doc("estado/progresso").onSnapshot(x=>{pgSt=x.exists?x.data():pgSt;rDoProg()},()=>{});
   P.doc("estado/simulador").onSnapshot(x=>{pgSim=x.exists?x.data():pgSim;rDoProg()},()=>{});})();
 $("rAtivo").addEventListener("change",()=>{$("rStop").value=DEF[$("rAtivo").value];risco()});
